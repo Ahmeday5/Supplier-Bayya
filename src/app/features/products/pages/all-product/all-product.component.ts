@@ -143,6 +143,11 @@ export class AllProductComponent implements OnInit {
     return apiCall;
   }
 
+  private refreshProducts(): Observable<ProductsResponse> {
+    const searchTerm = this.searchControl.value?.trim();
+    return searchTerm ? this.searchProducts(searchTerm) : this.loadProducts();
+  }
+
   private searchProducts(searchTerm: string): Observable<ProductsResponse> {
     let apiCall: Observable<ProductsResponse>;
     switch (this.currentFilter) {
@@ -238,7 +243,7 @@ export class AllProductComponent implements OnInit {
 
         this.editLoading = false;
         this.closeModal();
-        this.loadProducts();
+        this.refreshProducts();
         this.successMessage = 'تم تعديل المنتج بنجاح.';
         setTimeout(() => {
           this.successMessage = '';
@@ -276,7 +281,7 @@ export class AllProductComponent implements OnInit {
         setTimeout(() => {
           this.successMessage = '';
         }, 2000);
-        this.loadProducts();
+        this.refreshProducts();
       },
       error: (err) => {
         this.deleteLoadingId = null;
@@ -313,7 +318,7 @@ export class AllProductComponent implements OnInit {
         setTimeout(() => {
           this.successMessage = '';
         }, 2000);
-        this.loadProducts(); // reload products
+        this.refreshProducts(); // reload products, keeping active search
         console.log('تم تغيير الحالة بنجاح');
       },
       error: (err) => {
@@ -323,7 +328,7 @@ export class AllProductComponent implements OnInit {
         setTimeout(() => {
           this.errorMessage = '';
         }, 4000);
-        this.loadProducts(); // reload products
+        this.refreshProducts(); // reload products, keeping active search
       },
     });
   }
