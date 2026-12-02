@@ -1,95 +1,115 @@
-import {
-  Component,
-  Input,
-  Output,
-  EventEmitter,
-  OnChanges,
-  SimpleChanges,
-} from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 interface PaginationItem {
   type: 'page' | 'ellipsis';
   value?: number;
 }
 
+/**
+ * Builds the visible page list: always the first and last page, a window of
+ * `windowSize` pages around the current one, and "..." for the gaps.
+ */
+export function buildPageItems(
+  currentPage: number,
+  totalPages: number,
+  windowSize: number,
+): PaginationItem[] {
+  // Few pages → show them all.
+  if (totalPages <= 2 * windowSize + 1) {
+    return Array.from({ length: totalPages }, (_, i) => ({
+      type: 'page' as const,
+      value: i + 1,
+    }));
+  }
+
+  const items: PaginationItem[] = [{ type: 'page', value: 1 }];
+
+  let start = Math.max(2, currentPage - windowSize);
+  let end = Math.min(totalPages - 1, currentPage + windowSize);
+
+  // Near the start → extend the window to the right; near the end → to the left.
+  if (currentPage <= windowSize + 1) {
+    end = 2 * windowSize + 1;
+  } else if (currentPage >= totalPages - windowSize) {
+    start = totalPages - 2 * windowSize;
+  }
+
+  if (start > 2) items.push({ type: 'ellipsis' });
+  for (let i = start; i <= end; i++) items.push({ type: 'page', value: i });
+  if (end < totalPages - 1) items.push({ type: 'ellipsis' });
+
+  items.push({ type: 'page', value: totalPages });
+  return items;
+}
+
+/** Above this many pages a "go to page" box is shown. */
+const JUMP_THRESHOLD = 7;
+
+/**
+ * Pager with range summary ("عرض 11–20 من 135"), optional page-size selector and
+ * a "go to page" box for long lists.
+ *
+ *   <app-pagination [currentPage]="p" [totalPages]="n" [totalItems]="t" [pageSize]="20"
+ *     [pageSizeOptions]="[10, 20, 50]" (pageChange)="..." (pageSizeChange)="..." />
+ */
 @Component({
   selector: 'app-pagination',
   standalone: true,
-  imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './pagination.component.html',
   styleUrl: './pagination.component.scss',
 })
-export class PaginationComponent implements OnChanges {
-  @Input() currentPage: number = 1;
-  @Input() totalPages: number = 0;
-  @Input() windowSize: number = 2;
+export class PaginationComponent {
+  readonly currentPage = input(1);
+  readonly totalPages = input(0);
+  readonly windowSize = input(1);
+  /** Optional: enables the "عرض x–y من z" summary. */
+  readonly totalItems = input<number | null>(null);
+  readonly pageSize = input<number | null>(null);
+  /** Optional: shows a page-size selector. */
+  readonly pageSizeOptions = input<number[]>([]);
 
-  @Output() pageChange = new EventEmitter<number>();
+  readonly pageChange = output<number>();
+  readonly pageSizeChange = output<number>();
 
-  pages: PaginationItem[] = [];
+  protected readonly pages = computed(() =>
+    buildPageItems(this.currentPage(), this.totalPages(), this.windowSize()),
+  );
 
-  ngOnChanges(changes: SimpleChanges) {
-    if (changes['currentPage'] || changes['totalPages']) {
-      this.pages = this.getVisiblePages();
+  protected readonly range = computed(() => {
+    const total = this.totalItems();
+    const size = this.pageSize();
+    if (total === null || !size) return null;
+    const from = total === 0 ? 0 : (this.currentPage() - 1) * size + 1;
+    return { from, to: Math.min(total, this.currentPage() * size), total };
+  });
+
+  protected readonly showJump = computed(() => this.totalPages() > JUMP_THRESHOLD);
+  /** Hidden entirely when there's nothing to page and no size choice to make. */
+  protected readonly visible = computed(
+    () =>
+      this.totalPages() > 1 || (this.pageSizeOptions().length > 0 && (this.totalItems() ?? 0) > 0),
+  );
+
+  protected onPageChange(page: number | undefined): void {
+    if (
+      typeof page === 'number' &&
+      page >= 1 &&
+      page <= this.totalPages() &&
+      page !== this.currentPage()
+    ) {
+      this.pageChange.emit(page);
     }
   }
 
-  // دالة لحساب الصفحات المرئية
-  getVisiblePages(): PaginationItem[] {
-    const visiblePages: PaginationItem[] = [];
-
-    // لو الصفحات قليلة (أقل من أو تساوي 2 * windowSize + 1)، اعرض كلها
-    if (this.totalPages <= 2 * this.windowSize + 1) {
-      for (let i = 1; i <= this.totalPages; i++) {
-        visiblePages.push({ type: 'page', value: i });
-      }
-      return visiblePages;
-    }
-
-    // أضف الصفحة الأولى دائمًا
-    visiblePages.push({ type: 'page', value: 1 });
-
-    // حساب بداية النافذة حول الصفحة الحالية
-    let start = Math.max(2, this.currentPage - this.windowSize);
-    let end = Math.min(this.totalPages - 1, this.currentPage + this.windowSize);
-
-    // لو الصفحة الحالية قريبة من البداية، زد النافذة لليمين
-    if (this.currentPage <= this.windowSize + 1) {
-      end = 2 * this.windowSize + 1;
-    }
-    // لو قريبة من النهاية، زد النافذة للشمال
-    else if (this.currentPage >= this.totalPages - this.windowSize) {
-      start = this.totalPages - 2 * this.windowSize;
-    }
-
-    // أضف النقاط لو فيه فجوة بين 1 والنافذة
-    if (start > 2) {
-      visiblePages.push({ type: 'ellipsis' });
-    }
-
-    // أضف الصفحات في النافذة
-    for (let i = start; i <= end; i++) {
-      visiblePages.push({ type: 'page', value: i });
-    }
-
-    // أضف النقاط لو فيه فجوة بين النافذة والنهاية
-    if (end < this.totalPages - 1) {
-      visiblePages.push({ type: 'ellipsis' });
-    }
-
-    // أضف الصفحة الأخيرة دائمًا
-    if (this.totalPages > 1) {
-      visiblePages.push({ type: 'page', value: this.totalPages });
-    }
-
-    return visiblePages;
+  protected jump(input: HTMLInputElement): void {
+    const page = Math.trunc(Number(input.value));
+    input.value = '';
+    this.onPageChange(Math.min(Math.max(page, 1), this.totalPages()));
   }
 
- // دالة لتغيير الصفحة (مع التحقق من الـ Type وإرسال الحدث)
-  onPageChange(page: number | undefined): void {
-    if (typeof page === 'number' && page >= 1 && page <= this.totalPages && page !== this.currentPage) {
-      this.pageChange.emit(page); // إرسال الحدث للـ parent component
-    }
+  protected changeSize(value: string): void {
+    const size = Number(value);
+    if (size > 0 && size !== this.pageSize()) this.pageSizeChange.emit(size);
   }
 }

@@ -317,12 +317,7 @@
 // RIGHT: Info / system overview panel
 // --------------------------------------------------------------------------
 .auth-panel--info {
-  background: linear-gradient(
-    155deg,
-    var(--main-color) 0%,
-    #012845 55%,
-    #011c33 100%
-  );
+  background: linear-gradient(155deg, var(--main-color) 0%, #012845 55%, #011c33 100%);
   position: relative;
   overflow: hidden;
   color: var(--second-color);
@@ -335,11 +330,7 @@
   width: 420px;
   height: 420px;
   border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    rgba(249, 127, 0, 0.28) 0%,
-    rgba(249, 127, 0, 0) 70%
-  );
+  background: radial-gradient(circle, rgba(249, 127, 0, 0.28) 0%, rgba(249, 127, 0, 0) 70%);
   animation: authGlowPulse 8s ease-in-out infinite;
   pointer-events: none;
 }

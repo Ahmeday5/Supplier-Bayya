@@ -1,0 +1,245 @@
+<div class="ui-page">
+  <nav class="crumbs" aria-label="مسار الصفحة">
+    <a routerLink="/orders" [queryParams]="{ status: status() }">
+      <i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> الطلبيات
+    </a>
+    <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+    <span class="ui-num">#{{ id() }}</span>
+  </nav>
+
+  @let o = order();
+  @if (orderData.error(); as err) {
+    <app-error-state title="تعذّر تحميل الطلب" [message]="err" (retry)="orderData.reload()" />
+  } @else if (o) {
+    <!-- Header -->
+    <header class="head ui-card tone-{{ config()?.tone }}">
+      <div class="head__main">
+        <span class="head__icon"
+          ><i class="fa-solid {{ config()?.icon }}" aria-hidden="true"></i
+        ></span>
+        <div>
+          <div class="ui-row">
+            <h2 class="head__title ui-num">طلبية #{{ o.id }}</h2>
+            <span class="head__badge">{{ statusLabel(o.status) }}</span>
+          </div>
+          <p class="head__meta">
+            {{ o.items.length }} منتج · <span class="ui-num">{{ pieces() }}</span> قطعة · توصيل
+            {{ o.deliveryDate | arDate }}
+          </p>
+        </div>
+      </div>
+      <div class="head__total">
+        <small>إجمالي الطلبية</small>
+        <strong class="ui-num">{{ o.totalAmount | egp }}</strong>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Items -->
+      <section class="ui-card items-card">
+        <div class="ui-card__header">
+          <h3 class="ui-card__title">المنتجات</h3>
+          @if (canReturn()) {
+            <span class="ui-badge ui-badge--info">
+              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> يمكنك عمل مرتجع لأي منتج
+            </span>
+          }
+        </div>
+        <div class="table-wrap">
+          <table class="ui-table">
+            <thead>
+              <tr>
+                <th>المنتج</th>
+                <th>الكمية</th>
+                <th>سعر الوحدة</th>
+                <th>الإجمالي</th>
+                @if (canReturn()) {
+                  <th><span class="visually-hidden">مرتجع</span></th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of o.items; track item.id; let i = $index) {
+                <tr>
+                  <td>
+                    <div class="prod">
+                      <span class="prod__idx ui-num">{{ i + 1 }}</span>
+                      <strong>{{ item.productName }}</strong>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="qty ui-num">×{{ item.quantity }}</span>
+                  </td>
+                  <td class="ui-num">{{ item.unitPrice | egp }}</td>
+                  <td class="ui-num">
+                    <strong>{{ item.lineTotal | egp }}</strong>
+                  </td>
+                  @if (canReturn()) {
+                    <td class="end">
+                      <button
+                        type="button"
+                        class="ui-btn ui-btn--ghost ui-btn--sm"
+                        [disabled]="item.quantity === 0"
+                        (click)="openReturnModal(item)"
+                      >
+                        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> مرتجع
+                      </button>
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="3">الإجمالي</td>
+                <td class="ui-num" [attr.colspan]="canReturn() ? 2 : 1">
+                  <strong>{{ o.totalAmount | egp }}</strong>
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+
+      <!-- Side info -->
+      <aside class="ui-stack">
+        <section class="ui-card ui-card--padded info">
+          <h3 class="ui-card__title">العميل</h3>
+          <div class="person">
+            <span class="ui-avatar" style="--size: 42px">{{ (o.buyerName || 'ع').charAt(0) }}</span>
+            <div>
+              <strong>{{ o.buyerName || 'عميل' }}</strong>
+              @if (o.buyerPhone) {
+                <a class="person__phone ui-num" [href]="'tel:' + o.buyerPhone">{{
+                  o.buyerPhone
+                }}</a>
+              }
+            </div>
+            @if (o.buyerPhone) {
+              <a
+                class="ui-btn ui-btn--success ui-btn--icon ui-btn--sm"
+                [href]="'tel:' + o.buyerPhone"
+                aria-label="اتصال بالعميل"
+              >
+                <i class="fa-solid fa-phone" aria-hidden="true"></i>
+              </a>
+            }
+          </div>
+        </section>
+
+        <section class="ui-card ui-card--padded info">
+          <h3 class="ui-card__title">التوصيل</h3>
+          <dl class="ui-dl">
+            <dt>المتجر</dt>
+            <dd>{{ o.propertyName || '—' }}</dd>
+            <dt>العنوان</dt>
+            <dd>
+              {{ o.propertyAddress }}{{ o.propertyLocation ? ' — ' + o.propertyLocation : '' }}
+            </dd>
+            <dt>التاريخ</dt>
+            <dd>{{ o.deliveryDate | arDate }}</dd>
+          </dl>
+        </section>
+
+        <section class="ui-card ui-card--padded info">
+          <h3 class="ui-card__title">الدفع</h3>
+          <dl class="ui-dl">
+            <dt>الطريقة</dt>
+            <dd>{{ paymentLabel(o.paymentMethod) }}</dd>
+            <dt>من المحفظة</dt>
+            <dd class="ui-num">{{ o.walletPaymentAmount | egp }}</dd>
+            <dt>الإجمالي</dt>
+            <dd class="ui-num">{{ o.totalAmount | egp }}</dd>
+          </dl>
+        </section>
+      </aside>
+    </div>
+  } @else {
+    <div class="ui-card ui-card--padded ui-stack">
+      <span class="ui-skeleton" style="--w: 30%; --h: 24px"></span>
+      <span class="ui-skeleton" style="--w: 50%"></span>
+    </div>
+    <div class="grid" style="margin-top: 16px">
+      <span class="ui-skeleton" style="--h: 280px; border-radius: 16px"></span>
+      <span class="ui-skeleton" style="--h: 280px; border-radius: 16px"></span>
+    </div>
+  }
+
+  <!-- Return modal -->
+  @if (selectedItem(); as item) {
+    <app-modal
+      title="تسجيل مرتجع"
+      size="sm"
+      [dismissible]="!isSubmitting()"
+      (closed)="closeReturnModal()"
+    >
+      <form id="return-form" class="ui-stack" (ngSubmit)="confirmReturn()">
+        <div class="return-item">
+          <i class="fa-solid fa-box" aria-hidden="true"></i>
+          <div>
+            <strong>{{ item.productName }}</strong>
+            <small
+              >الكمية في الطلبية: <span class="ui-num">{{ item.quantity }}</span></small
+            >
+          </div>
+        </div>
+
+        <div class="ui-field">
+          <label class="ui-field__label" for="returnQuantity"
+            >الكمية المرتجعة <span class="req">*</span></label
+          >
+          <div class="stepper">
+            <button
+              type="button"
+              class="ui-btn ui-btn--icon"
+              (click)="setQuantity(-1)"
+              aria-label="إنقاص"
+            >
+              <i class="fa-solid fa-minus" aria-hidden="true"></i>
+            </button>
+            <input
+              id="returnQuantity"
+              type="number"
+              class="ui-input ui-num"
+              [formControl]="returnQuantity"
+              min="1"
+              [max]="item.quantity"
+            />
+            <button
+              type="button"
+              class="ui-btn ui-btn--icon"
+              (click)="setQuantity(1)"
+              aria-label="زيادة"
+            >
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+            </button>
+          </div>
+          @if (errorOf(returnQuantity); as e) {
+            <span class="ui-field__error">{{ e }}</span>
+          } @else {
+            <span class="ui-field__hint">من 1 إلى {{ item.quantity }}</span>
+          }
+        </div>
+      </form>
+
+      <div modal-footer class="ui-row">
+        <button
+          type="button"
+          class="ui-btn ui-btn--ghost"
+          (click)="closeReturnModal()"
+          [disabled]="isSubmitting()"
+        >
+          إلغاء
+        </button>
+        <button
+          type="submit"
+          form="return-form"
+          class="ui-btn ui-btn--danger"
+          [class.is-loading]="isSubmitting()"
+        >
+          <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> تأكيد المرتجع
+        </button>
+      </div>
+    </app-modal>
+  }
+</div>

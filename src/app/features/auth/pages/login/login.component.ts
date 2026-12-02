@@ -1,56 +1,54 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { NgForm } from '@angular/forms';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { finalize } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
-import { ApiService } from '../../../../core/services/api.service';
-import { firstValueFrom } from 'rxjs';
-import { LoginResponse } from '../../../../core/types/login.type';
+import { AuthApi } from '../../../../core/services/auth-api.service';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [ReactiveFormsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
 })
 export class LoginComponent {
-  phoneNumber: string = '';
-  rememberMe: boolean = false;
-  isLoading: boolean = false;
-  errorMessage: string | null = null; // لتخزين رسائل الخطأ
+  private readonly router = inject(Router);
+  private readonly authService = inject(AuthService);
+  private readonly authApi = inject(AuthApi);
 
-  constructor(
-    private router: Router,
-    private authService: AuthService,
-    private apiService: ApiService,
-  ) {}
+  protected readonly form = inject(FormBuilder).nonNullable.group({
+    phoneNumber: ['', Validators.required],
+    rememberMe: [false],
+  });
 
-  async onSubmit(form: NgForm): Promise<void> {
-    this.errorMessage = null;
-    if (form.valid) {
-      this.isLoading = true;
+  protected readonly isLoading = signal(false);
+  protected readonly errorMessage = signal<string | null>(null);
 
-      try {
-        const credentials = {
-          phoneNumber: this.phoneNumber,
-          rememberMe: this.rememberMe,
-        };
+  protected onSubmit(): void {
+    this.errorMessage.set(null);
 
-        const response = (await firstValueFrom(
-          this.apiService.login(credentials),
-        )) as LoginResponse;
-        this.authService.login(response);
-        this.errorMessage = null;
-        await this.router.navigate(['orders']);
-      } catch (error: any) {
-        this.errorMessage = error.message || 'حدث خطأ غير معروف.';
-      } finally {
-        this.isLoading = false;
-      }
-    } else {
-      this.errorMessage = 'يرجى تعبئة جميع الحقول بشكل صحيح.';
+    if (this.form.invalid) {
+      this.errorMessage.set('يرجى تعبئة جميع الحقول بشكل صحيح.');
+      return;
     }
+
+    this.isLoading.set(true);
+    this.authApi
+      .login(this.form.getRawValue())
+      .pipe(finalize(() => this.isLoading.set(false)))
+      .subscribe({
+        next: (response) => {
+          try {
+            this.authService.login(response);
+          } catch (error) {
+            this.errorMessage.set(error instanceof Error ? error.message : 'حدث خطأ غير معروف.');
+            return;
+          }
+          this.router.navigate(['/orders']);
+        },
+        error: (error) => this.errorMessage.set(error.message || 'حدث خطأ غير معروف.'),
+      });
   }
 }

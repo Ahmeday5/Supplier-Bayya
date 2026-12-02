@@ -1,0 +1,105 @@
+<div class="ui-page">
+  <app-page-hero
+    icon="fa-wallet"
+    title="المحفظة والمديونية"
+    subtitle="رصيدك الحالي مع بيّاع وطريقة التسوية."
+  >
+    <button
+      hero-actions
+      type="button"
+      class="ui-btn"
+      (click)="wallet.reload()"
+      [disabled]="wallet.loading()"
+    >
+      <i class="fa-solid fa-rotate-right" [class.spin]="wallet.loading()" aria-hidden="true"></i>
+      تحديث
+    </button>
+  </app-page-hero>
+
+  @if (wallet.error(); as err) {
+    <app-error-state [message]="err" (retry)="wallet.reload()" />
+  } @else {
+    <div class="grid">
+      <!-- Balance -->
+      <section class="balance" [class.is-owed]="owes()">
+        <div class="balance__glow" aria-hidden="true"></div>
+        <div class="balance__top">
+          <span class="balance__icon"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span>
+          <span class="balance__label">{{ owes() ? 'المستحق عليك لبيّاع' : 'رصيد محفظتك' }}</span>
+        </div>
+
+        @if (balance() === null) {
+          <span class="ui-skeleton balance__skeleton"></span>
+        } @else {
+          <p class="balance__value ui-num">{{ absBalance() | egp }}</p>
+          <span class="balance__state">
+            @if (owes()) {
+              <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> يرجى سداد المديونية
+            } @else if (balance() === 0) {
+              <i class="fa-solid fa-circle-check" aria-hidden="true"></i> لا توجد مديونيات
+            } @else {
+              <i class="fa-solid fa-circle-check" aria-hidden="true"></i> رصيدك جيد
+            }
+          </span>
+        }
+      </section>
+
+      <!-- How to pay -->
+      <section class="ui-card ui-card--padded pay">
+        <h3 class="ui-card__title">
+          <i class="fa-solid fa-hand-holding-dollar" aria-hidden="true"></i> الدفع لبيّاع
+        </h3>
+        <p class="pay__text">حوّل المبلغ على الرقم التالي، ثم احتفظ بإيصال التحويل.</p>
+        <button type="button" class="pay__number" (click)="copy()" title="نسخ الرقم">
+          <span class="ui-num">{{ paymentNumber }}</span>
+          <span class="pay__copy">
+            <i
+              class="fa-solid"
+              [class.fa-copy]="!copied()"
+              [class.fa-check]="copied()"
+              aria-hidden="true"
+            ></i>
+            {{ copied() ? 'تم النسخ' : 'نسخ' }}
+          </span>
+        </button>
+        <div class="pay__methods">
+          <span class="ui-badge ui-badge--primary"
+            ><i class="fa-solid fa-building-columns" aria-hidden="true"></i> انستاباي</span
+          >
+          <span class="ui-badge ui-badge--danger"
+            ><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i> فودافون كاش</span
+          >
+        </div>
+        <div class="ui-callout ui-callout--warning">
+          <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+          هذا الرقم مخصص لعمليات الدفع فقط، وليس للاستفسارات.
+        </div>
+      </section>
+    </div>
+
+    <!-- Shortcuts -->
+    <section class="links">
+      <a routerLink="/reports/account-statement" class="link ui-card ui-card--hover">
+        <span class="link__icon"
+          ><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i
+        ></span>
+        <div><strong>كشف الحساب</strong><small>كل الحركات المالية بالتفصيل</small></div>
+        <i class="fa-solid fa-arrow-left link__go" aria-hidden="true"></i>
+      </a>
+      <a routerLink="/reports/penalties" class="link ui-card ui-card--hover">
+        <span class="link__icon link__icon--red"
+          ><i class="fa-solid fa-gavel" aria-hidden="true"></i
+        ></span>
+        <div><strong>الغرامات</strong><small>الغرامات المسجلة على حسابك</small></div>
+        <i class="fa-solid fa-arrow-left link__go" aria-hidden="true"></i>
+      </a>
+      <a routerLink="/reports/returns" class="link ui-card ui-card--hover">
+        <span class="link__icon link__icon--teal"
+          ><i class="fa-solid fa-rotate-left" aria-hidden="true"></i
+        ></span>
+        <div><strong>المرتجعات</strong><small>المرتجعات وتأثيرها على رصيدك</small></div>
+        <i class="fa-solid fa-arrow-left link__go" aria-hidden="true"></i>
+      </a>
+    </section>
+  }
+</div>

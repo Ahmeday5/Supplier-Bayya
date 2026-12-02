@@ -1,0 +1,160 @@
+// Shared look of the report feeds (statement, penalties, returns):
+// each entry is a horizontal card instead of a table row.
+.summary {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  margin-bottom: var(--sp-4);
+}
+
+.ui-progress {
+  margin-bottom: var(--sp-3);
+}
+
+.feed {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: opacity var(--t-base);
+
+  &.is-refreshing {
+    opacity: 0.7;
+  }
+}
+
+.entry {
+  --tone: var(--c-primary-600);
+  --tone-soft: var(--c-primary-50);
+
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  overflow: hidden;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+  box-shadow: var(--sh-xs);
+  transition:
+    transform var(--t-base) var(--ease-out),
+    box-shadow var(--t-base),
+    border-color var(--t-base);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block: 12px;
+    inset-inline-start: 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--tone);
+    opacity: 0.8;
+  }
+
+  &:hover {
+    transform: translateX(-3px);
+    box-shadow: var(--sh-md);
+    border-color: color-mix(in srgb, var(--tone) 30%, var(--c-border));
+
+    .entry__icon {
+      transform: scale(1.08) rotate(-6deg);
+    }
+  }
+
+  &--in {
+    --tone: var(--c-success);
+    --tone-soft: var(--c-success-soft);
+  }
+
+  &--out {
+    --tone: var(--c-danger);
+    --tone-soft: var(--c-danger-soft);
+  }
+
+  &--return {
+    --tone: var(--c-teal);
+    --tone-soft: var(--c-teal-soft);
+  }
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    background: var(--tone-soft);
+    color: var(--tone);
+    transition: transform var(--t-base) var(--ease-spring);
+  }
+
+  &__main {
+    min-width: 0;
+  }
+
+  &__title {
+    display: block;
+    margin-bottom: 4px;
+    font-weight: 700;
+    color: var(--c-ink-900);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    font-size: var(--fs-xs);
+    color: var(--c-muted);
+
+    i {
+      margin-inline-end: 4px;
+      color: var(--c-faint);
+    }
+  }
+
+  &__end {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+
+  &__amount {
+    font-size: var(--fs-md);
+    font-weight: 700;
+    color: var(--tone);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 560px) {
+    grid-template-columns: auto minmax(0, 1fr);
+
+    &__end {
+      grid-column: 1 / -1;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 10px;
+      border-top: 1px dashed var(--c-border);
+    }
+  }
+}
+
+.order-ref {
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--c-surface-3);
+  font-weight: 700;
+  color: var(--c-text-2);
+}
+
+.skeleton-entry {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+}

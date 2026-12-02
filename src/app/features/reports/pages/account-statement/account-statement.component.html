@@ -1,0 +1,93 @@
+@let d = statements;
+@if (d.items().length) {
+  <section class="summary ui-stagger">
+    <app-stat-card label="عدد الحركات" icon="fa-list-ul" tone="blue" [value]="d.totalItems()" />
+    <app-stat-card
+      label="وارد (هذه الصفحة)"
+      icon="fa-arrow-down"
+      tone="green"
+      format="money"
+      [value]="pageTotals().in"
+    />
+    <app-stat-card
+      label="صادر (هذه الصفحة)"
+      icon="fa-arrow-up"
+      tone="red"
+      format="money"
+      [value]="-pageTotals().out"
+    />
+  </section>
+}
+
+<div class="ui-progress" [class.is-active]="d.loading() && d.items().length > 0"></div>
+
+@if (d.error(); as err) {
+  <app-error-state [message]="err" (retry)="d.reload()" />
+} @else if (d.loading() && !d.items().length) {
+  <div class="feed">
+    @for (i of 6 | range; track i) {
+      <div class="ui-card skeleton-entry">
+        <span class="ui-skeleton" style="--w: 42px; --h: 42px; border-radius: 13px"></span>
+        <div class="ui-stack" style="--ui-stack-gap: 8px; flex: 1">
+          <span class="ui-skeleton" style="--w: 40%"></span>
+          <span class="ui-skeleton" style="--w: 60%; --h: 10px"></span>
+        </div>
+        <span class="ui-skeleton" style="--w: 90px; --h: 18px"></span>
+      </div>
+    }
+  </div>
+} @else if (!d.items().length) {
+  <app-empty-state icon="fa-file-invoice-dollar" title="لا توجد حركات في كشف الحساب" />
+} @else {
+  <div class="feed ui-stagger" [class.is-refreshing]="d.loading()">
+    @for (s of d.items(); track s.id) {
+      @let dir = s.amount > 0 ? 'in' : s.amount < 0 ? 'out' : '';
+      <article class="entry entry--{{ dir }}">
+        <span class="entry__icon">
+          <i
+            class="fa-solid"
+            [class.fa-arrow-down]="dir === 'in'"
+            [class.fa-arrow-up]="dir === 'out'"
+            [class.fa-minus]="!dir"
+            aria-hidden="true"
+          ></i>
+        </span>
+        <div class="entry__main">
+          <strong class="entry__title">{{ s.title }}</strong>
+          <div class="entry__meta">
+            <span
+              ><span class="order-ref ui-num">#{{ s.supplierOrderId }}</span></span
+            >
+            @if (s.buyerName) {
+              <span><i class="fa-solid fa-user" aria-hidden="true"></i>{{ s.buyerName }}</span>
+            }
+            @if (s.propertyName) {
+              <span><i class="fa-solid fa-store" aria-hidden="true"></i>{{ s.propertyName }}</span>
+            }
+            <span
+              ><i class="fa-solid fa-truck" aria-hidden="true"></i
+              >{{ s.deliveryDate | arDate }}</span
+            >
+          </div>
+        </div>
+        <div class="entry__end">
+          <span class="entry__amount ui-num">
+            {{ dir === 'in' ? '+' : dir === 'out' ? '−' : ''
+            }}{{ (s.amount < 0 ? -s.amount : s.amount) | egp }}
+          </span>
+          <span class="ui-badge">{{ s.createdAt | arDate }}</span>
+        </div>
+      </article>
+    }
+  </div>
+
+  <app-pagination
+    [currentPage]="d.page()"
+    [totalPages]="d.totalPages()"
+    [totalItems]="d.totalItems()"
+    [pageSize]="list.query.value().size"
+    [pageSizeOptions]="list.sizes"
+    (pageChange)="list.query.set({ page: $event })"
+    (pageSizeChange)="list.query.set({ size: $event, page: 1 })"
+  />
+}

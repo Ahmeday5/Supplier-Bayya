@@ -1,0 +1,193 @@
+<app-modal
+  [title]="product() ? 'تعديل المنتج' : 'إضافة منتج جديد'"
+  size="lg"
+  [dismissible]="!saving()"
+  (closed)="closed.emit()"
+>
+  <form id="product-form" class="layout" [formGroup]="form" (ngSubmit)="save()">
+    <app-image-picker
+      class="layout__image"
+      label="صورة المنتج"
+      [currentUrl]="product()?.imageUrl"
+      (fileChange)="image = $event"
+    />
+
+    <div class="ui-stack">
+      <div class="ui-field">
+        <label class="ui-field__label" for="p-name">اسم المنتج <span class="req">*</span></label>
+        <input id="p-name" class="ui-input" formControlName="name" maxlength="300" />
+        @if (errorOf(form.controls.name); as e) {
+          <span class="ui-field__error">{{ e }}</span>
+        }
+      </div>
+
+      <div class="ui-form-grid" style="--ui-form-min: 160px">
+        <div class="ui-field">
+          <label class="ui-field__label" for="p-price">السعر <span class="req">*</span></label>
+          <div class="ui-input-group">
+            <input
+              id="p-price"
+              type="number"
+              step="0.01"
+              min="0.01"
+              class="ui-input ui-num"
+              formControlName="price"
+            />
+            <span class="ui-input-group__addon">ج.م</span>
+          </div>
+          @if (errorOf(form.controls.price); as e) {
+            <span class="ui-field__error">{{ e }}</span>
+          }
+        </div>
+        <div class="ui-field">
+          <label class="ui-field__label" for="p-before">السعر قبل الخصم</label>
+          <div class="ui-input-group">
+            <input
+              id="p-before"
+              type="number"
+              step="0.01"
+              min="0"
+              class="ui-input ui-num"
+              [class.is-invalid]="offerError()"
+              formControlName="priceBefore"
+              placeholder="اختياري"
+            />
+            <span class="ui-input-group__addon">ج.م</span>
+          </div>
+          @if (offerError()) {
+            <span class="ui-field__error">يجب أن يكون أكبر من السعر الحالي — أو اتركه فارغًا</span>
+          } @else if (discount()) {
+            <span class="ui-field__hint offer-hint">
+              <i class="fa-solid fa-tag" aria-hidden="true"></i> سيظهر كعرض بخصم
+              <b class="ui-num">{{ discount() }}%</b>
+            </span>
+          } @else {
+            <span class="ui-field__hint">للعروض فقط: السعر القديم قبل الخصم</span>
+          }
+        </div>
+        <div class="ui-field span-cat">
+          <label class="ui-field__label" for="p-cat">التصنيف</label>
+          <input
+            id="p-cat"
+            class="ui-input"
+            formControlName="category"
+            list="p-cat-list"
+            placeholder="اكتب تصنيفًا، مثل: مشويات"
+          />
+          <datalist id="p-cat-list">
+            @for (c of categories(); track c) {
+              <option [value]="c"></option>
+            }
+          </datalist>
+          @if (errorOf(form.controls.category); as e) {
+            <span class="ui-field__error">{{ e }}</span>
+          } @else if (categories().length) {
+            <div class="cat-chips" role="group" aria-label="تصنيفات موجودة">
+              @for (c of categories(); track c) {
+                <button
+                  type="button"
+                  class="cat-chip"
+                  [class.is-on]="form.controls.category.value === c"
+                  (click)="pickCategory(c)"
+                >
+                  {{ c }}
+                </button>
+              }
+            </div>
+          } @else {
+            <span class="ui-field__hint">
+              التصنيف يُنشأ تلقائيًا بمجرد كتابته هنا، ويظهر بعدها كاختيار لباقي المنتجات وفي الفلتر.
+            </span>
+          }
+        </div>
+      </div>
+
+      <div class="ui-field">
+        <label class="ui-field__label" for="p-desc">الوصف</label>
+        <textarea
+          id="p-desc"
+          class="ui-textarea"
+          formControlName="description"
+          maxlength="2000"
+        ></textarea>
+      </div>
+
+      <label class="ui-switch">
+        <input type="checkbox" formControlName="isAvailable" /><span></span>
+        متاح للطلب
+      </label>
+    </div>
+  </form>
+
+  <!-- Type-specific section -->
+  <section class="ui-form-section extra" [formGroup]="extra">
+    <h3 class="ui-form-section__title">
+      <i class="fa-solid {{ section().icon }}" aria-hidden="true"></i> {{ section().title }}
+    </h3>
+    <div class="ui-form-grid" style="--ui-form-min: 200px">
+      @for (field of section().fields; track field.key) {
+        @if (field.kind === 'bool') {
+          <label class="ui-check bool">
+            <input type="checkbox" [formControlName]="field.key" /> {{ field.label }}
+          </label>
+        } @else {
+          <div class="ui-field">
+            <label class="ui-field__label" [for]="'x-' + field.key">{{ field.label }}</label>
+            @if (field.suffix) {
+              <div class="ui-input-group">
+                <input
+                  [id]="'x-' + field.key"
+                  class="ui-input ui-num"
+                  type="number"
+                  [formControlName]="field.key"
+                />
+                <span class="ui-input-group__addon">{{ field.suffix }}</span>
+              </div>
+            } @else {
+              <input
+                [id]="'x-' + field.key"
+                class="ui-input"
+                [class.ui-num]="field.kind === 'number'"
+                [type]="field.kind === 'number' ? 'number' : 'text'"
+                [formControlName]="field.key"
+                [attr.list]="field.options ? 'x-list-' + field.key : null"
+              />
+              @if (field.options) {
+                <datalist [id]="'x-list-' + field.key">
+                  @for (o of field.options; track o) {
+                    <option [value]="o"></option>
+                  }
+                </datalist>
+              }
+            }
+            @if (errorOf(extraControl(field)); as e) {
+              <span class="ui-field__error">{{ e }}</span>
+            } @else if (field.hint) {
+              <span class="ui-field__hint">{{ field.hint }}</span>
+            }
+          </div>
+        }
+      }
+    </div>
+  </section>
+
+  <div modal-footer class="ui-row">
+    <button
+      type="button"
+      class="ui-btn ui-btn--ghost"
+      [disabled]="saving()"
+      (click)="closed.emit()"
+    >
+      إلغاء
+    </button>
+    <button
+      type="submit"
+      form="product-form"
+      class="ui-btn ui-btn--primary"
+      [class.is-loading]="saving()"
+    >
+      <i class="fa-solid fa-check" aria-hidden="true"></i>
+      {{ product() ? 'حفظ التعديلات' : 'إضافة المنتج' }}
+    </button>
+  </div>
+</app-modal>

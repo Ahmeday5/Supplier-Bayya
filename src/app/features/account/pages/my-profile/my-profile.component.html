@@ -1,0 +1,127 @@
+<div class="ui-page">
+  @let p = profile.value();
+  @if (profile.error(); as err) {
+    <app-error-state [message]="err" (retry)="profile.reload()" />
+  } @else if (p) {
+    <!-- Hero -->
+    <header class="hero ui-card">
+      <div class="hero__cover">
+        @if (p.warehouseImageUrl) {
+          <img [src]="p.warehouseImageUrl" alt="" />
+        }
+      </div>
+      <div class="hero__body">
+        <span class="hero__avatar">{{ initials(p.name) }}</span>
+        <div class="hero__info">
+          <h2>{{ p.name }}</h2>
+          <div class="ui-row">
+            @if (p.supplierType) {
+              <span class="ui-badge ui-badge--primary"
+                ><i class="fa-solid fa-truck-ramp-box" aria-hidden="true"></i
+                >{{ p.supplierType }}</span
+              >
+            }
+            <span
+              class="ui-badge ui-badge--dot"
+              [class.ui-badge--success]="p.isActive"
+              [class.ui-badge--danger]="!p.isActive"
+            >
+              {{ p.isActive ? 'حساب نشط' : 'حساب غير نشط' }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Quick stats -->
+    <section class="stats">
+      <a routerLink="/account/indebtedness" class="stat ui-card ui-card--hover">
+        <span class="stat__icon"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span>
+        <div>
+          <small>رصيد المحفظة</small><strong class="ui-num">{{ p.walletBalance | egp }}</strong>
+        </div>
+      </a>
+      <a routerLink="/account/ratings" class="stat ui-card ui-card--hover">
+        <span class="stat__icon stat__icon--star"
+          ><i class="fa-solid fa-star" aria-hidden="true"></i
+        ></span>
+        <div>
+          <small>التقييمات</small><strong class="ui-num">{{ p.totalRatings }}</strong>
+        </div>
+      </a>
+      <div class="stat ui-card">
+        <span class="stat__icon stat__icon--green"
+          ><i class="fa-solid fa-percent" aria-hidden="true"></i
+        ></span>
+        <div>
+          <small>نسبة الربح</small><strong class="ui-num">{{ p.profitPercentage }}%</strong>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid">
+      <section class="ui-card ui-card--padded">
+        <h3 class="section-title">
+          <i class="fa-solid fa-address-card" aria-hidden="true"></i> بيانات التواصل
+        </h3>
+        <dl class="ui-dl">
+          <dt>البريد الإلكتروني</dt>
+          <dd class="ltr">{{ p.email || '—' }}</dd>
+          <dt>رقم الهاتف</dt>
+          <dd class="ui-num">{{ p.phoneNumber || '—' }}</dd>
+        </dl>
+      </section>
+
+      <section class="ui-card ui-card--padded">
+        <h3 class="section-title">
+          <i class="fa-solid fa-warehouse" aria-hidden="true"></i> المخزن
+        </h3>
+        <dl class="ui-dl">
+          <dt>المنطقة</dt>
+          <dd>{{ p.warehouseLocation || '—' }}</dd>
+          <dt>العنوان</dt>
+          <dd>{{ p.warehouseAddress || '—' }}</dd>
+        </dl>
+      </section>
+
+      <section class="ui-card ui-card--padded span-2">
+        <h3 class="section-title">
+          <i class="fa-solid fa-handshake" aria-hidden="true"></i> شروط التعامل
+        </h3>
+        <div class="terms">
+          <div class="term">
+            <i class="fa-solid fa-truck" aria-hidden="true"></i>
+            <small>طريقة التوصيل</small>
+            <strong>{{ p.deliveryMethod || '—' }}</strong>
+          </div>
+          <div class="term">
+            <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
+            <small>مدة التوصيل</small>
+            <strong class="ui-num">{{ p.deliveryDays }} يوم</strong>
+          </div>
+          <div class="term">
+            <i class="fa-solid fa-cart-shopping" aria-hidden="true"></i>
+            <small>الحد الأدنى للطلب</small>
+            <strong class="ui-num">{{ p.minimumOrderPrice | egp }}</strong>
+          </div>
+          <div class="term">
+            <i class="fa-solid fa-cubes" aria-hidden="true"></i>
+            <small>أقل عدد منتجات</small>
+            <strong class="ui-num">{{ p.minimumOrderItems }}</strong>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <p class="note">
+      <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+      لتعديل بيانات حسابك تواصل مع فريق بيّاع.
+    </p>
+  } @else {
+    <span class="ui-skeleton" style="--h: 200px; border-radius: 16px; margin-bottom: 16px"></span>
+    <div class="grid">
+      <span class="ui-skeleton" style="--h: 140px; border-radius: 16px"></span>
+      <span class="ui-skeleton" style="--h: 140px; border-radius: 16px"></span>
+    </div>
+  }
+</div>

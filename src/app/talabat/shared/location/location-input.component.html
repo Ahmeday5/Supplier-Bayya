@@ -1,0 +1,133 @@
+<div class="loc">
+  <!-- Selected point -->
+  @if (point(); as p) {
+    <div class="picked">
+      <span class="picked__icon"><i class="fa-solid fa-location-dot" aria-hidden="true"></i></span>
+      <div class="picked__text">
+        <strong>تم تحديد موقع الفرع</strong>
+        <span class="ui-num">{{ p.lat }}, {{ p.lng }}</span>
+        @if (source()) {
+          <small>{{ source() }}</small>
+        }
+        @if (accuracy() && mode() === 'gps') {
+          <small
+            >دقة GPS حوالي <span class="ui-num">{{ accuracy() }}</span> متر</small
+          >
+        }
+      </div>
+      <a class="ui-btn ui-btn--soft ui-btn--sm" [href]="link()" target="_blank" rel="noopener">
+        <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> تأكد على خرائط جوجل
+      </a>
+    </div>
+  } @else {
+    <p class="empty">
+      <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+      لم يتم تحديد موقع الفرع بعد — اختر إحدى الطرق التالية.
+    </p>
+  }
+
+  <!-- Ways to pick it -->
+  <div class="ways" role="tablist" aria-label="طريقة تحديد الموقع">
+    <button
+      type="button"
+      role="tab"
+      class="way"
+      [class.is-on]="mode() === 'gps'"
+      [attr.aria-selected]="mode() === 'gps'"
+      (click)="setMode('gps')"
+    >
+      <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>
+      <span><strong>موقعي الحالي</strong><small>لو أنت في الفرع الآن</small></span>
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="way"
+      [class.is-on]="mode() === 'paste'"
+      [attr.aria-selected]="mode() === 'paste'"
+      (click)="setMode('paste')"
+    >
+      <i class="fa-solid fa-link" aria-hidden="true"></i>
+      <span><strong>رابط خرائط جوجل</strong><small>أو إحداثيات</small></span>
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="way"
+      [class.is-on]="mode() === 'search'"
+      [attr.aria-selected]="mode() === 'search'"
+      (click)="setMode('search')"
+    >
+      <i class="fa-solid fa-magnifying-glass-location" aria-hidden="true"></i>
+      <span><strong>بحث بالعنوان</strong><small>اسم المنطقة أو الشارع</small></span>
+    </button>
+  </div>
+
+  <div class="panel">
+    @switch (mode()) {
+      @case ('gps') {
+        <button
+          type="button"
+          class="ui-btn ui-btn--primary ui-btn--block"
+          [class.is-loading]="locating()"
+          (click)="useMyLocation()"
+        >
+          <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>
+          {{ point() ? 'تحديث من موقعي الحالي' : 'استخدم موقعي الحالي' }}
+        </button>
+        <p class="hint">سيطلب المتصفح إذنك للوصول للموقع. الأدق أن تكون داخل الفرع.</p>
+      }
+      @case ('paste') {
+        <form class="row" (ngSubmit)="applyPasted()">
+          <label class="visually-hidden" for="loc-paste">رابط أو إحداثيات</label>
+          <input
+            id="loc-paste"
+            name="pasted"
+            class="ui-input"
+            dir="ltr"
+            [(ngModel)]="pasted"
+            placeholder="https://www.google.com/maps/... أو 30.0444, 31.2357"
+            autocomplete="off"
+          />
+          <button type="submit" class="ui-btn ui-btn--primary">تطبيق</button>
+        </form>
+        <p class="hint">
+          من خرائط جوجل: اضغط مطولًا على مكان الفرع ← انسخ الإحداثيات أو رابط المشاركة الكامل والصقه
+          هنا.
+        </p>
+      }
+      @case ('search') {
+        <form class="row" (ngSubmit)="search()">
+          <label class="visually-hidden" for="loc-search">العنوان</label>
+          <input
+            id="loc-search"
+            name="query"
+            class="ui-input"
+            [(ngModel)]="query"
+            placeholder="مثال: شارع 9 المعادي"
+            autocomplete="off"
+          />
+          <button type="submit" class="ui-btn ui-btn--primary" [class.is-loading]="searching()">
+            بحث
+          </button>
+        </form>
+        @if (results().length) {
+          <ul class="results">
+            @for (r of results(); track $index) {
+              <li>
+                <button type="button" (click)="pickResult(r)">
+                  <i class="fa-solid fa-location-dot" aria-hidden="true"></i>{{ r.display_name }}
+                </button>
+              </li>
+            }
+          </ul>
+        }
+        <p class="hint">نتائج البحث تقريبية — راجع الموقع على خرائط جوجل بعد الاختيار.</p>
+      }
+    }
+
+    @if (error()) {
+      <p class="ui-field__error" role="alert">{{ error() }}</p>
+    }
+  </div>
+</div>

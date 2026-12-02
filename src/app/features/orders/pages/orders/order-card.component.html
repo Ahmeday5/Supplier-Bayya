@@ -1,0 +1,79 @@
+@let o = order();
+<article class="card">
+  <header class="card__head">
+    <span class="card__avatar">{{ initials() }}</span>
+    <div class="card__buyer">
+      <h3>{{ o.buyerName || 'عميل' }}</h3>
+      @if (o.buyerPhone) {
+        <a class="card__phone ui-num" [href]="'tel:' + o.buyerPhone" title="اتصال">
+          <i class="fa-solid fa-phone" aria-hidden="true"></i>{{ o.buyerPhone }}
+        </a>
+      }
+    </div>
+    <div class="card__id">
+      <span class="ui-num">#{{ o.id }}</span>
+      <span class="card__badge">
+        <i class="fa-solid {{ config().icon }}" aria-hidden="true"></i>{{ config().badgeLabel }}
+      </span>
+    </div>
+  </header>
+
+  <div class="card__body">
+    <p class="card__line">
+      <i class="fa-solid fa-store" aria-hidden="true"></i>
+      <span>{{ o.propertyName || '—' }}</span>
+    </p>
+    <p class="card__line card__line--muted" [title]="o.propertyAddress + ' ' + o.propertyLocation">
+      <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+      <span class="clamp">{{ o.propertyLocation || o.propertyAddress || '—' }}</span>
+    </p>
+
+    <ul class="card__items" aria-label="المنتجات">
+      @for (item of previewItems(); track item.id) {
+        <li>
+          <span class="ui-num">{{ item.quantity }}×</span> {{ item.productName }}
+        </li>
+      }
+      @if (moreItems()) {
+        <li class="card__more">+{{ moreItems() }} منتج</li>
+      }
+    </ul>
+  </div>
+
+  <dl class="card__stats">
+    <div>
+      <dt>الإجمالي</dt>
+      <dd class="card__total ui-num">{{ o.totalAmount | egp }}</dd>
+    </div>
+    <div>
+      <dt>التوصيل</dt>
+      <dd>{{ o.deliveryDate | arDate }}</dd>
+    </div>
+    <div>
+      <dt>القطع</dt>
+      <dd class="ui-num">{{ pieces() }}</dd>
+    </div>
+    <div>
+      <dt>الدفع</dt>
+      <dd>{{ payment() }}</dd>
+    </div>
+  </dl>
+
+  <footer class="card__actions">
+    @for (a of config().actions; track a.action) {
+      <button
+        type="button"
+        class="ui-btn ui-btn--sm ui-btn--{{ a.style }}"
+        [class.is-loading]="busy() === a.action"
+        [disabled]="!!busy()"
+        (click)="action.emit(a)"
+      >
+        <i class="fa-solid {{ a.icon }}" aria-hidden="true"></i>{{ a.label }}
+      </button>
+    }
+    <span class="ui-spacer"></span>
+    <a class="card__details" [routerLink]="['/orders', o.status, o.id]">
+      التفاصيل <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+    </a>
+  </footer>
+</article>

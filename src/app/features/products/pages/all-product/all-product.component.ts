@@ -1,362 +1,281 @@
-// features/dashboard/pages/all-product/all-product.component.ts
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { filter, finalize, switchMap, tap, timer } from 'rxjs';
+import { ProductsApi } from '../../data-access/products-api.service';
+import { Product, ProductFilterType } from '../../models/product.model';
+import {
+  discountOf,
+  filterProducts,
+  PRODUCT_SORTS,
+  ProductSort,
+  STOCK_FILTERS,
+  StockLevel,
+  stockLevel,
+} from '../../products-filter';
+import { remoteData } from '../../../../core/data/remote-data';
+import { queryState } from '../../../../core/routing/query-state';
+import { ToastService } from '../../../../shared/ui/toast/toast.service';
+import { ConfirmDialogService } from '../../../../shared/ui/confirm-dialog/confirm-dialog.service';
+import { PaginationComponent } from '../../../../shared/pagination/pagination.component';
+import { SearchInputComponent } from '../../../../shared/ui/search-input/search-input.component';
+import { EmptyStateComponent } from '../../../../shared/ui/state/empty-state.component';
+import { ErrorStateComponent } from '../../../../shared/ui/state/error-state.component';
+import { PageHeroComponent } from '../../../../shared/ui/page-hero/page-hero.component';
+import { EgpPipe } from '../../../../shared/pipes/format.pipes';
+import { RangePipe } from '../../../../shared/pipes/range.pipe';
+import {
+  ProductDialogMode,
+  ProductFormDialogComponent,
+} from '../../ui/product-form-dialog.component';
 
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { Router, RouterModule } from '@angular/router';
-import {
-  FormBuilder,
-  FormGroup,
-  Validators,
-  ReactiveFormsModule,
-  FormControl,
-} from '@angular/forms';
-import {
-  debounceTime,
-  distinctUntilChanged,
-  switchMap,
-  catchError,
-  of,
-  Observable,
-} from 'rxjs';
-import { ApiService } from '../../../../core/services/api.service';
-import {
-  Product,
-  ProductsResponse,
-  ProductFilterType,
-  UpdateProductBody,
-} from '../../../../core/types/products.type';
+const PAGE_SIZE = 12;
+const LEAVE_MS = 480;
 
+const TABS: { value: ProductFilterType; label: string; icon: string; empty: string }[] = [
+  { value: 'offers', label: 'العروض', icon: 'fa-fire', empty: 'لا توجد منتجات عليها عروض' },
+  { value: 'published', label: 'منشورة', icon: 'fa-globe', empty: 'لا توجد منتجات منشورة' },
+  {
+    value: 'unpublished',
+    label: 'مسودات',
+    icon: 'fa-eye-slash',
+    empty: 'لا توجد منتجات غير منشورة',
+  },
+  { value: 'unavailable', label: 'غير متوفرة', icon: 'fa-box-open', empty: 'كل منتجاتك متوفرة 👌' },
+];
+
+const DEFAULTS = {
+  tab: 'offers' as ProductFilterType,
+  q: '',
+  stock: '' as '' | StockLevel,
+  min: 0,
+  max: 0,
+  sort: '' as ProductSort,
+  view: 'grid' as 'grid' | 'table',
+  page: 1,
+};
+
+/** The supplier's own products (the API returns whole lists → filtered and paged locally). */
 @Component({
   selector: 'app-all-product',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterModule],
+  imports: [
+    RouterLink,
+    EgpPipe,
+    RangePipe,
+    PaginationComponent,
+    SearchInputComponent,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    PageHeroComponent,
+    ProductFormDialogComponent,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './all-product.component.html',
   styleUrl: './all-product.component.scss',
 })
-export class AllProductComponent implements OnInit {
-  products: Product[] = [];
-  loading = false;
-  errorMessage = '';
-  successMessage = '';
-  searchControl = new FormControl('');
-  searchMessage = '';
-  currentFilter: ProductFilterType = 'offers';
+export class AllProductComponent {
+  private readonly api = inject(ProductsApi);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
 
-  placeholderArray = Array(6);
+  protected readonly tabs = TABS;
+  protected readonly sorts = PRODUCT_SORTS;
+  protected readonly stockFilters = STOCK_FILTERS;
+  protected readonly stockLevel = stockLevel;
+  protected readonly discount = discountOf;
+  protected readonly pageSize = PAGE_SIZE;
 
-  /////////////////////loding buttons/////////////////////
-  toggleLoadingId: number | null = null;
-  deleteLoadingId: number | null = null;
-  editLoading = false;
+  protected readonly query = queryState(DEFAULTS, {
+    allowed: {
+      tab: TABS.map((t) => t.value),
+      stock: STOCK_FILTERS.map((s) => s.value),
+      sort: PRODUCT_SORTS.map((s) => s.value),
+      view: ['grid', 'table'],
+    },
+  });
+  protected readonly currentTab = computed(
+    () => TABS.find((t) => t.value === this.query.value().tab) ?? TABS[0],
+  );
 
-  // ──────────── جديد: للـ edit modal ────────────
-  selectedProduct: Product | null = null;
-  editForm: FormGroup;
-  saving = false; // loading state للـ save
+  protected readonly products = remoteData(
+    () => this.api.getSupplierProducts(this.query.value().tab, this.query.value().q),
+    { immediate: false },
+  );
+  private readonly all = computed(() => this.products.value()?.data ?? []);
+  private readonly filtered = computed(() => filterProducts(this.all(), this.query.value()));
 
-  filterButtons: { label: string; value: ProductFilterType }[] = [
-    { label: 'العروض', value: 'offers' },
-    { label: 'منشورة', value: 'published' },
-    { label: 'غير منشورة', value: 'unpublished' },
-    { label: 'غير متوفرة', value: 'unavailable' },
-  ];
+  protected readonly total = computed(() => this.filtered().length);
+  protected readonly totalPages = computed(() => Math.ceil(this.total() / PAGE_SIZE));
+  protected readonly page = computed(() =>
+    Math.min(this.query.value().page, Math.max(1, this.totalPages())),
+  );
+  protected readonly visible = computed(() =>
+    this.filtered().slice((this.page() - 1) * PAGE_SIZE, this.page() * PAGE_SIZE),
+  );
+  protected readonly hasLocalFilters = computed(() => {
+    const f = this.query.value();
+    return !!(f.stock || f.min || f.max || f.sort);
+  });
 
-  constructor(
-    private api: ApiService,
-    private router: Router,
-    private fb: FormBuilder,
-  ) {
-    // تهيئة الـ edit form (بدون status)
-    this.editForm = this.fb.group({
-      priceNow: [0, [Validators.required, Validators.min(0.01)]],
-      priceBefore: [0, [Validators.min(0)]],
-      quantity: [0, [Validators.required, Validators.min(0)]],
-      maxOrderLimit: [1, [Validators.required, Validators.min(1)]],
-      productDescription: [''],
-      status: ['', [Validators.required]],
+  protected readonly dialog = signal<ProductDialogMode | null>(null);
+  protected readonly busyIds = signal<ReadonlySet<number>>(new Set());
+  protected readonly leaving = signal<ReadonlySet<number>>(new Set());
+
+  constructor() {
+    // Reload only when the tab or the server search changes (the rest is local).
+    let shown = '';
+    effect(() => {
+      const { tab, q } = this.query.value();
+      untracked(() => {
+        const key = `${tab}|${q}`;
+        if (key === shown) return;
+        if (!shown.startsWith(`${tab}|`)) this.products.set(undefined); // new tab → skeleton
+        shown = key;
+        this.products.reload();
+      });
     });
   }
 
-  ngOnInit(): void {
-    this.loadProducts();
+  protected setFilter(patch: Partial<typeof DEFAULTS>): void {
+    this.query.set({ ...patch, page: 1 });
+  }
 
-    this.searchControl.valueChanges
+  protected numberOrZero(value: string): number {
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+
+  protected clearLocalFilters(): void {
+    this.query.set({ stock: '', min: 0, max: 0, sort: '', page: 1 });
+  }
+
+  protected isBusy(id: number): boolean {
+    return this.busyIds().has(id);
+  }
+
+  protected edit(product: Product): void {
+    this.dialog.set({ kind: 'edit', product });
+  }
+
+  protected onSaved(): void {
+    this.dialog.set(null);
+    this.products.reload(); // quiet refresh: the list stays visible
+  }
+
+  /** Publish / hide — always confirmed, the switch reverts if cancelled or failed. */
+  protected togglePublish(product: Product, input: HTMLInputElement): void {
+    const willPublish = product.status !== 'Active';
+    this.confirmDialog
+      .ask({
+        title: willPublish ? 'نشر المنتج' : 'إخفاء المنتج',
+        message: willPublish
+          ? `نشر "${product.productName}" ليظهر للعملاء؟`
+          : `إخفاء "${product.productName}" من العملاء؟`,
+        note: willPublish
+          ? 'سيظهر في المتجر فورًا ويمكن طلبه.'
+          : 'سيبقى محفوظًا في «المسودات» ويمكنك نشره في أي وقت.',
+        confirmText: willPublish ? 'نشر' : 'إخفاء',
+        danger: !willPublish,
+      })
       .pipe(
-        debounceTime(300),
-        distinctUntilChanged(),
-        switchMap((searchTerm) => {
-          if (!searchTerm || searchTerm.trim() === '') {
-            this.searchMessage = '';
-            return this.loadProducts();
-          }
-          this.loading = true;
-          this.searchMessage = 'جاري البحث...';
-          return this.searchProducts(searchTerm.trim());
+        tap((ok) => {
+          if (!ok) input.checked = !willPublish;
         }),
-        catchError((error) => {
-          this.errorMessage = error.message;
-          this.loading = false;
-          return of(null);
+        filter(Boolean),
+        switchMap(() => {
+          this.setBusy(product.id, true);
+          return this.api
+            .toggleProductStatus(product.id)
+            .pipe(finalize(() => this.setBusy(product.id, false)));
         }),
+        takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe();
+      .subscribe({
+        next: () => {
+          this.toast.success(willPublish ? 'تم نشر المنتج' : 'تم إخفاء المنتج من العملاء');
+          const tab = this.query.value().tab;
+          // In the published/unpublished tabs the product now belongs to the other tab.
+          if (tab === 'published' || tab === 'unpublished') {
+            this.removeLocally(product.id);
+          } else {
+            this.patchLocally(product.id, { status: willPublish ? 'Active' : 'NotActive' });
+          }
+        },
+        error: (err) => {
+          input.checked = !willPublish;
+          this.toast.error(err.message || 'فشل تغيير حالة النشر');
+        },
+      });
   }
 
-  changeStatus(filter: ProductFilterType) {
-    this.currentFilter = filter;
-    this.searchControl.setValue('');
-    this.loadProducts();
+  protected remove(product: Product): void {
+    this.confirmDialog
+      .ask({
+        title: 'حذف المنتج',
+        message: `حذف "${product.productName}" من منتجاتك؟`,
+        note: 'لن يظهر للعملاء بعد الحذف. المنتجات المستخدمة في طلبات لا يمكن حذفها.',
+        confirmText: 'حذف',
+        danger: true,
+      })
+      .pipe(
+        filter(Boolean),
+        switchMap(() => {
+          this.setBusy(product.id, true);
+          return this.api
+            .deleteSupplierProduct(product.id)
+            .pipe(finalize(() => this.setBusy(product.id, false)));
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.toast.success('تم حذف المنتج');
+          this.removeLocally(product.id);
+        },
+        error: (err) => this.toast.error(err.message || 'فشل حذف المنتج'),
+      });
   }
 
-  private loadProducts(): Observable<ProductsResponse> {
-    this.loading = true;
-    this.errorMessage = '';
-    let apiCall: Observable<ProductsResponse>;
-    switch (this.currentFilter) {
-      case 'offers':
-        apiCall = this.api.getSupplierProductsWithOffers();
-        break;
-      case 'published':
-        apiCall = this.api.getActiveSupplierProducts();
-        break;
-      case 'unpublished':
-        apiCall = this.api.getInactiveSupplierProducts();
-        break;
-      case 'unavailable':
-        apiCall = this.api.getUnavailableSupplierProducts();
-        break;
-    }
-    apiCall.subscribe({
-      next: (res) => {
-        this.products = res.data || [];
-        this.loading = false;
-        if (this.products.length === 0) {
-          this.errorMessage = 'لا توجد منتجات في هذه الحالة.';
-        }
-      },
-      error: (err) => {
-        this.errorMessage = err.message;
-        this.loading = false;
-        this.products = [];
-      },
+  /** Animate the item out, drop it, then refresh quietly. */
+  private removeLocally(id: number): void {
+    this.leaving.update((set) => new Set(set).add(id));
+    timer(LEAVE_MS)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.products.update((res) => res && { ...res, data: res.data.filter((p) => p.id !== id) });
+        this.leaving.update((set) => {
+          const next = new Set(set);
+          next.delete(id);
+          return next;
+        });
+        this.products.reload();
+      });
+  }
+
+  private patchLocally(id: number, changes: Partial<Product>): void {
+    this.products.update(
+      (res) =>
+        res && { ...res, data: res.data.map((p) => (p.id === id ? { ...p, ...changes } : p)) },
+    );
+  }
+
+  private setBusy(id: number, on: boolean): void {
+    this.busyIds.update((set) => {
+      const next = new Set(set);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
     });
-    return apiCall;
-  }
-
-  private refreshProducts(): Observable<ProductsResponse> {
-    const searchTerm = this.searchControl.value?.trim();
-    return searchTerm ? this.searchProducts(searchTerm) : this.loadProducts();
-  }
-
-  private searchProducts(searchTerm: string): Observable<ProductsResponse> {
-    let apiCall: Observable<ProductsResponse>;
-    switch (this.currentFilter) {
-      case 'offers':
-        apiCall = this.api.getSupplierProductsWithOffers(searchTerm);
-        break;
-      case 'published':
-        apiCall = this.api.getActiveSupplierProducts(searchTerm);
-        break;
-      case 'unpublished':
-        apiCall = this.api.getInactiveSupplierProducts(searchTerm);
-        break;
-      case 'unavailable':
-        apiCall = this.api.getUnavailableSupplierProducts(searchTerm);
-        break;
-    }
-    apiCall.subscribe({
-      next: (res) => {
-        this.products = res.data || [];
-        this.loading = false;
-        if (this.products.length === 0) {
-          this.searchMessage = 'لا توجد نتائج مطابقة للبحث.';
-        } else {
-          this.searchMessage = `تم العثور على ${this.products.length} نتيجة.`;
-        }
-      },
-      error: (err) => {
-        console.log('خطأ في loadProducts بعد الـ action:', err); // ← جديد
-        console.log('Status:', err.status);
-        console.log('URL:', err.url);
-        this.errorMessage = err.message || 'حدث خطأ أثناء التحميل';
-        this.loading = false;
-        this.products = [];
-      },
-    });
-    return apiCall;
-  }
-
-  // ──────────── جديد: للـ Actions ────────────
-
-  /**
-   * دالة لفتح الـ modal للتعديل
-   */
-  openEditModal(product: Product): void {
-    this.selectedProduct = product;
-    this.editForm.patchValue({
-      priceNow: product.priceNow,
-      priceBefore: product.priceBefore,
-      quantity: product.quantity,
-      maxOrderLimit: product.maxOrderLimit,
-      productDescription: product.productDescription || '',
-      status: product.status,
-    });
-
-    // افتح الـ modal بـ document (بدون bootstrap object)
-    const modalElement = document.getElementById('editProductModal');
-    if (modalElement) {
-      modalElement.classList.add('show');
-      modalElement.style.display = 'block';
-      modalElement.setAttribute('aria-modal', 'true');
-      modalElement.removeAttribute('aria-hidden');
-
-      // أضف backdrop يدويًا (مهم للـ UX)
-      const backdrop = document.createElement('div');
-      backdrop.className = 'modal-backdrop fade show';
-      document.body.appendChild(backdrop);
-      document.body.classList.add('modal-open');
-
-      // عشان نغلق لما نضغط على backdrop
-      backdrop.addEventListener('click', () => this.closeModal());
-    }
-  }
-
-  /**
-   * دالة لحفظ التعديلات
-   */
-  saveChanges(id: number): void {
-    if (this.editForm.invalid) {
-      this.editForm.markAllAsTouched(); // show errors
-      return;
-    }
-
-    this.editLoading = true;
-    this.errorMessage = '';
-    this.successMessage = '';
-
-    const body: UpdateProductBody = this.editForm.value;
-
-    this.api.updateSupplierProduct(id, body).subscribe({
-      next: () => {
-        console.log('Update نجح');
-        console.log('جاري إعادة تحميل المنتجات...');
-
-        this.editLoading = false;
-        this.closeModal();
-        this.refreshProducts();
-        this.successMessage = 'تم تعديل المنتج بنجاح.';
-        setTimeout(() => {
-          this.successMessage = '';
-        }, 2000);
-      },
-      error: (err) => {
-        this.editLoading = false;
-        this.errorMessage = err.message || 'فشل في حفظ التعديلات';
-        setTimeout(() => {
-          this.errorMessage = '';
-        }, 4000);
-      },
-    });
-  }
-
-  /**
-   * دالة لحذف المنتج
-   * @param id ID المنتج
-   */
-  deleteProduct(id: number): void {
-    if (!window.confirm('هل أنت متأكد من حذف هذا المنتج؟')) {
-      return;
-    }
-
-    this.deleteLoadingId = id;
-    this.errorMessage = '';
-    this.successMessage = '';
-
-    this.api.deleteSupplierProduct(id).subscribe({
-      next: () => {
-        console.log('Delete نجح');
-        console.log('جاري إعادة تحميل المنتجات...');
-        this.deleteLoadingId = null;
-        this.successMessage = 'تم حذف المنتج بنجاح.';
-        setTimeout(() => {
-          this.successMessage = '';
-        }, 2000);
-        this.refreshProducts();
-      },
-      error: (err) => {
-        this.deleteLoadingId = null;
-        this.errorMessage = err.message || 'فشل في حذف المنتج';
-        setTimeout(() => {
-          this.errorMessage = '';
-        }, 4000);
-      },
-    });
-  }
-
-  /**
-   * دالة لتغيير حالة النشر (toggle)
-   * @param id ID المنتج
-   */
-  toggleProductStatus(id: number): void {
-    if (!window.confirm('هل أنت متأكد من تغيير حالة النشر؟')) {
-      return;
-    }
-
-    console.log('===== بداية toggle للمنتج ID:', id, '====='); // ← جديد
-
-    this.toggleLoadingId = id;
-    this.errorMessage = '';
-    this.successMessage = '';
-
-    this.api.toggleProductStatus(id).subscribe({
-      next: (response) => {
-        console.log('Toggle نجح، response:', response); // ← جديد
-        console.log('جاري إعادة تحميل المنتجات...'); // ← جديد
-
-        this.toggleLoadingId = null;
-        this.successMessage = 'تم تغيير الحالة بنجاح.';
-        setTimeout(() => {
-          this.successMessage = '';
-        }, 2000);
-        this.refreshProducts(); // reload products, keeping active search
-        console.log('تم تغيير الحالة بنجاح');
-      },
-      error: (err) => {
-        console.log('Toggle فشل، error:', err); // ← جديد
-        this.toggleLoadingId = null;
-        this.errorMessage = err.message || 'فشل في تغيير الحالة';
-        setTimeout(() => {
-          this.errorMessage = '';
-        }, 4000);
-        this.refreshProducts(); // reload products, keeping active search
-      },
-    });
-  }
-
-  /**
-   * دالة لإغلاق الـ modal
-   */
-  closeModal(): void {
-    const modalElement = document.getElementById('editProductModal');
-    if (modalElement) {
-      modalElement.classList.remove('show');
-      modalElement.style.display = 'none';
-      modalElement.setAttribute('aria-hidden', 'true');
-      modalElement.removeAttribute('aria-modal');
-
-      // إزالة backdrop
-      const backdrop = document.querySelector('.modal-backdrop');
-      if (backdrop) {
-        backdrop.remove();
-      }
-      document.body.classList.remove('modal-open');
-    }
-
-    this.selectedProduct = null;
-    this.editForm.reset();
-  }
-
-  addProduct(): void {
-    this.router.navigate(['/Categoires']);
   }
 }

@@ -1,0 +1,172 @@
+<div class="ui-page">
+  <app-page-hero
+    icon="fa-receipt"
+    title="الطلبات"
+    [subtitle]="
+      'تحديث تلقائي كل 25 ثانية' +
+      (lastUpdated()
+        ? ' · آخر تحديث ' +
+          lastUpdated()!.toLocaleTimeString('ar-EG-u-nu-latn', {
+            hour: 'numeric',
+            minute: '2-digit',
+          })
+        : '')
+    "
+  >
+    <select
+      hero-actions
+      class="ui-select store-select"
+      aria-label="المحل"
+      [value]="store() ?? ''"
+      (change)="selectStore($any($event.target).value)"
+    >
+      <option value="">كل المحلات</option>
+      @for (s of stores.value() ?? []; track s.id) {
+        <option [value]="s.id">{{ s.name }}</option>
+      }
+    </select>
+    <button
+      hero-actions
+      type="button"
+      class="ui-btn ui-btn--icon"
+      [class.is-loading]="orders.loading()"
+      (click)="orders.reload()"
+      aria-label="تحديث الآن"
+      data-tip="تحديث الآن"
+    >
+      <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+    </button>
+  </app-page-hero>
+
+  <nav class="ui-tabs tabs" aria-label="حالة الطلبات">
+    @for (t of tabs; track t.key) {
+      <button
+        type="button"
+        class="ui-tabs__tab"
+        [class.is-active]="activeTab() === t.key"
+        [attr.aria-pressed]="activeTab() === t.key"
+        (click)="selectTab(t.key)"
+      >
+        <i class="fa-solid {{ t.icon }}" aria-hidden="true"></i>{{ t.label }}
+        @if (t.key === 'new' && watcher.pendingCount() > 0) {
+          <span class="ui-tabs__count ui-num">{{ watcher.pendingCount() }}</span>
+        }
+      </button>
+    }
+  </nav>
+
+  @if (subStatuses().length > 1) {
+    <div class="chips" role="group" aria-label="تصفية حسب الحالة">
+      <button type="button" class="chip" [class.is-on]="!subStatus()" (click)="selectSubStatus('')">
+        الكل
+      </button>
+      @for (s of subStatuses(); track s) {
+        <button
+          type="button"
+          class="chip"
+          [class.is-on]="subStatus() === s"
+          (click)="selectSubStatus(s)"
+        >
+          {{ STATUS[s].label }}
+        </button>
+      }
+    </div>
+  }
+
+  @if (orders.error(); as err) {
+    <app-error-state [message]="err" (retry)="orders.reload()" />
+  } @else if (orders.loading() && !orders.items().length) {
+    <div class="list ui-stagger">
+      @for (i of 4 | range; track i) {
+        <span class="ui-skeleton" style="--h: 150px; border-radius: 16px"></span>
+      }
+    </div>
+  } @else if (!orders.items().length) {
+    @if (activeTab() === 'new') {
+      <app-empty-state
+        icon="fa-mug-hot"
+        title="لا توجد طلبات جديدة"
+        message="الصفحة بتتحدث تلقائيًا، وهتسمع تنبيه أول ما يوصل طلب جديد (لو التنبيهات مفعّلة)."
+      />
+    } @else {
+      <app-empty-state icon="fa-receipt" title="لا توجد طلبات هنا" />
+    }
+  } @else {
+    <div class="list ui-stagger">
+      @for (o of orders.items(); track o.id) {
+        <article class="order ui-card" [class.is-new]="o.status === 'Pending'">
+          <a class="order__main" [routerLink]="[o.id]">
+            <div class="order__top">
+              <span class="order__id ui-num">#{{ o.id }}</span>
+              <app-order-status [status]="o.status" />
+              <span class="order__time" [title]="o.createdAt | cairoDate">
+                <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                {{ o.createdAt | cairoDate: 'relative' }}
+              </span>
+              <span class="ui-spacer"></span>
+              <strong class="order__total ui-num">{{ o.total | egp }}</strong>
+            </div>
+
+            <div class="order__grid">
+              <div>
+                <small>المحل / الفرع</small>
+                <p>{{ o.storeName }} · {{ o.branchName }}</p>
+              </div>
+              <div>
+                <small>العميل</small>
+                <p>
+                  {{ o.clientName || 'عميل' }}
+                  @if (o.clientPhone) {
+                    <span class="ui-num">· {{ o.clientPhone }}</span>
+                  }
+                </p>
+              </div>
+              <div class="span-2">
+                <small>المنتجات ({{ o.items.length }})</small>
+                <p class="order__items">{{ itemsSummary(o) }}</p>
+              </div>
+            </div>
+
+            <div class="order__meta">
+              <span
+                ><i class="fa-solid {{ PAYMENT[o.paymentMethod].icon }}" aria-hidden="true"></i>
+                {{ PAYMENT[o.paymentMethod].label }}</span
+              >
+              <span
+                ><i class="fa-solid fa-route" aria-hidden="true"></i>
+                <span class="ui-num">{{ o.distanceKm }}</span> كم</span
+              >
+              @if (o.prescriptionImageUrl) {
+                <span class="ui-badge ui-badge--info"
+                  ><i class="fa-solid fa-file-prescription" aria-hidden="true"></i> روشتة
+                  مرفقة</span
+                >
+              }
+              @if (o.notes) {
+                <span class="order__note"
+                  ><i class="fa-solid fa-note-sticky" aria-hidden="true"></i> {{ o.notes }}</span
+                >
+              }
+            </div>
+          </a>
+
+          @if (o.status !== 'Delivered' && o.status !== 'Cancelled' && o.status !== 'Rejected') {
+            <footer class="order__actions">
+              <app-order-actions [order]="o" [compact]="true" (changed)="onChanged(o, $event)" />
+              <span class="ui-spacer"></span>
+              <a class="ui-btn ui-btn--ghost ui-btn--sm" [routerLink]="[o.id]">
+                التفاصيل <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+              </a>
+            </footer>
+          }
+        </article>
+      }
+    </div>
+
+    <app-pagination
+      [currentPage]="orders.page()"
+      [totalPages]="orders.totalPages()"
+      (pageChange)="orders.load($event)"
+    />
+  }
+</div>

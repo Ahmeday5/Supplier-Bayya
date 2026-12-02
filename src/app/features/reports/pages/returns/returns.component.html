@@ -1,0 +1,71 @@
+@let d = returns;
+<div class="ui-progress" [class.is-active]="d.loading() && d.items().length > 0"></div>
+
+@if (d.error(); as err) {
+  <app-error-state [message]="err" (retry)="d.reload()" />
+} @else if (d.loading() && !d.items().length) {
+  <div class="feed">
+    @for (i of 6 | range; track i) {
+      <div class="ui-card skeleton-entry">
+        <span class="ui-skeleton" style="--w: 42px; --h: 42px; border-radius: 13px"></span>
+        <div class="ui-stack" style="--ui-stack-gap: 8px; flex: 1">
+          <span class="ui-skeleton" style="--w: 35%"></span>
+          <span class="ui-skeleton" style="--w: 55%; --h: 10px"></span>
+        </div>
+        <span class="ui-skeleton" style="--w: 90px; --h: 18px"></span>
+      </div>
+    }
+  </div>
+} @else if (!d.items().length) {
+  <app-empty-state
+    icon="fa-rotate-left"
+    title="لا توجد مرتجعات"
+    message="المرتجعات التي تسجلها من تفاصيل الطلبيات المُسلّمة تظهر هنا."
+  />
+} @else {
+  <div class="feed ui-stagger" [class.is-refreshing]="d.loading()">
+    @for (r of d.items(); track r.supplierOrderId) {
+      <article class="entry entry--return">
+        <span class="entry__icon"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></span>
+        <div class="entry__main">
+          <strong class="entry__title"
+            >مرتجع الطلب <span class="ui-num">#{{ r.supplierOrderId }}</span></strong
+          >
+          <div class="entry__meta">
+            @if (r.buyerName) {
+              <span><i class="fa-solid fa-user" aria-hidden="true"></i>{{ r.buyerName }}</span>
+            }
+            <span
+              ><i class="fa-solid fa-calendar" aria-hidden="true"></i
+              >{{ r.orderDate | arDate }}</span
+            >
+            <span
+              ><i class="fa-solid fa-box" aria-hidden="true"></i
+              ><span class="ui-num">{{ r.items.length }}</span> منتج</span
+            >
+            <span
+              ><i class="fa-solid fa-cubes" aria-hidden="true"></i
+              ><span class="ui-num">{{ r.totalReturnedQuantity }}</span> قطعة</span
+            >
+          </div>
+        </div>
+        <div class="entry__end">
+          <span class="entry__amount ui-num">{{ r.totalRefundAmount | egp }}</span>
+          <button type="button" class="ui-btn ui-btn--soft ui-btn--sm" (click)="viewDetails(r)">
+            التفاصيل <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+          </button>
+        </div>
+      </article>
+    }
+  </div>
+
+  <app-pagination
+    [currentPage]="d.page()"
+    [totalPages]="d.totalPages()"
+    [totalItems]="d.totalItems()"
+    [pageSize]="list.query.value().size"
+    [pageSizeOptions]="list.sizes"
+    (pageChange)="list.query.set({ page: $event })"
+    (pageSizeChange)="list.query.set({ size: $event, page: 1 })"
+  />
+}

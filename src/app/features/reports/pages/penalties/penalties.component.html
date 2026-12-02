@@ -1,0 +1,75 @@
+@let d = penalties;
+@if (d.items().length) {
+  <section class="summary ui-stagger">
+    <app-stat-card label="عدد الغرامات" icon="fa-gavel" tone="red" [value]="d.totalItems()" />
+    <app-stat-card
+      label="إجمالي هذه الصفحة"
+      icon="fa-coins"
+      tone="orange"
+      format="money"
+      [value]="pageTotal()"
+    />
+  </section>
+}
+
+<div class="ui-progress" [class.is-active]="d.loading() && d.items().length > 0"></div>
+
+@if (d.error(); as err) {
+  <app-error-state [message]="err" (retry)="d.reload()" />
+} @else if (d.loading() && !d.items().length) {
+  <div class="feed">
+    @for (i of 6 | range; track i) {
+      <div class="ui-card skeleton-entry">
+        <span class="ui-skeleton" style="--w: 42px; --h: 42px; border-radius: 13px"></span>
+        <div class="ui-stack" style="--ui-stack-gap: 8px; flex: 1">
+          <span class="ui-skeleton" style="--w: 50%"></span>
+          <span class="ui-skeleton" style="--w: 30%; --h: 10px"></span>
+        </div>
+        <span class="ui-skeleton" style="--w: 90px; --h: 18px"></span>
+      </div>
+    }
+  </div>
+} @else if (!d.items().length) {
+  <app-empty-state
+    icon="fa-face-smile"
+    title="لا توجد غرامات على حسابك 🎉"
+    message="استمر في الالتزام بمواعيد التوصيل."
+  />
+} @else {
+  <div class="feed ui-stagger" [class.is-refreshing]="d.loading()">
+    @for (p of d.items(); track p.id) {
+      <article class="entry entry--out">
+        <span class="entry__icon"><i class="fa-solid fa-gavel" aria-hidden="true"></i></span>
+        <div class="entry__main">
+          <strong class="entry__title">{{ p.reason || 'غرامة' }}</strong>
+          <div class="entry__meta">
+            <span
+              ><span class="order-ref ui-num">#{{ p.supplierOrderId }}</span></span
+            >
+            @if (p.buyerName) {
+              <span><i class="fa-solid fa-user" aria-hidden="true"></i>{{ p.buyerName }}</span>
+            }
+            <span
+              ><i class="fa-solid fa-truck" aria-hidden="true"></i
+              >{{ p.deliveryDate | arDate }}</span
+            >
+          </div>
+        </div>
+        <div class="entry__end">
+          <span class="entry__amount ui-num">−{{ p.penaltyAmount | egp }}</span>
+          <span class="ui-badge">{{ p.createdAt | arDate }}</span>
+        </div>
+      </article>
+    }
+  </div>
+
+  <app-pagination
+    [currentPage]="d.page()"
+    [totalPages]="d.totalPages()"
+    [totalItems]="d.totalItems()"
+    [pageSize]="list.query.value().size"
+    [pageSizeOptions]="list.sizes"
+    (pageChange)="list.query.set({ page: $event })"
+    (pageSizeChange)="list.query.set({ size: $event, page: 1 })"
+  />
+}

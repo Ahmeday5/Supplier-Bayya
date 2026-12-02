@@ -1,0 +1,101 @@
+<div class="ui-page">
+  <nav class="crumbs" aria-label="مسار الصفحة">
+    <a routerLink="/talabat-vendor/stores"
+      ><i class="fa-solid fa-store" aria-hidden="true"></i> محلاتي</a
+    >
+    <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+    <span>{{ ctx.store()?.name ?? '…' }}</span>
+  </nav>
+
+  @if (ctx.error(); as err) {
+    <app-error-state title="تعذّر تحميل المحل" [message]="err" (retry)="ctx.reload()" />
+  } @else {
+    @if (ctx.store(); as store) {
+      <header class="head ui-card">
+        <div class="head__cover">
+          @if (store.coverUrl) {
+            <img [src]="store.coverUrl" alt="" />
+          }
+        </div>
+        <div class="head__body">
+          <span class="head__logo ui-avatar" style="--size: 84px">
+            @if (store.logoUrl) {
+              <img [src]="store.logoUrl" alt="" />
+            } @else {
+              {{ store.name.charAt(0) }}
+            }
+          </span>
+          <div class="head__info">
+            <div class="ui-row">
+              <app-store-type [type]="store.storeType" />
+              <app-store-status [store]="store" />
+            </div>
+            <h2 class="head__name">{{ store.name }}</h2>
+            <p class="head__meta">
+              أُنشئ {{ store.createdAt | cairoDate: 'date' }} ·
+              <span class="ui-num">{{ store.branchesCount }}</span> فرع
+            </p>
+          </div>
+          <div class="head__actions">
+            <label class="ui-switch open-switch">
+              <input
+                type="checkbox"
+                [checked]="store.isActive"
+                [disabled]="toggling()"
+                (change)="toggleActive(store, $event)"
+              />
+              <span></span>
+              {{ store.isActive ? 'المحل مفتوح' : 'المحل مغلق' }}
+            </label>
+            <button type="button" class="ui-btn ui-btn--dark" (click)="editing.set(true)">
+              <i class="fa-solid fa-pen" aria-hidden="true"></i> تعديل البيانات
+            </button>
+          </div>
+        </div>
+
+        @if (!store.isApproved) {
+          <div class="ui-callout ui-callout--warning head__notice">
+            <i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>
+            <div>
+              <strong>في انتظار موافقة الإدارة.</strong>
+              جهّز الفروع والمنتجات الآن، وسيظهر المحل للعملاء فور الموافقة.
+            </div>
+          </div>
+        }
+
+        <nav class="ui-tabs head__tabs" aria-label="أقسام المحل">
+          @for (tab of tabs; track tab.path) {
+            <a
+              class="ui-tabs__tab"
+              [routerLink]="tab.path"
+              routerLinkActive="is-active"
+              ariaCurrentWhenActive="page"
+            >
+              <i class="fa-solid {{ tab.icon }}" aria-hidden="true"></i>{{ tab.label }}
+            </a>
+          }
+        </nav>
+      </header>
+
+      <div class="content">
+        <router-outlet />
+      </div>
+
+      @if (editing()) {
+        <app-store-form-dialog
+          [store]="store"
+          (saved)="onSaved($event)"
+          (closed)="editing.set(false)"
+        />
+      }
+    } @else {
+      <div class="ui-card head">
+        <span class="ui-skeleton" style="--h: 140px; border-radius: 16px 16px 0 0"></span>
+        <div class="ui-card__body ui-stack" style="--ui-stack-gap: 10px">
+          <span class="ui-skeleton" style="--w: 30%; --h: 22px"></span>
+          <span class="ui-skeleton" style="--w: 20%"></span>
+        </div>
+      </div>
+    }
+  }
+</div>

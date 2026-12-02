@@ -1,0 +1,214 @@
+<div class="toolbar">
+  <div class="ui-input-icon toolbar__search">
+    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+    <input
+      class="ui-input"
+      [formControl]="search"
+      placeholder="ابحث باسم المنتج…"
+      aria-label="بحث"
+    />
+  </div>
+  <select
+    class="ui-select toolbar__select"
+    aria-label="التصنيف"
+    [value]="category()"
+    (change)="setCategory($any($event.target).value)"
+  >
+    <option value="">كل التصنيفات</option>
+    @for (c of categoryOptions(); track c) {
+      <option [value]="c">{{ c }}</option>
+    }
+  </select>
+  <select
+    class="ui-select toolbar__select"
+    aria-label="الإتاحة"
+    [value]="availability()"
+    (change)="setAvailability($any($event.target).value)"
+  >
+    <option value="">الكل</option>
+    <option value="true">المتاح فقط</option>
+    <option value="false">غير المتاح</option>
+  </select>
+  @if (hasFilters()) {
+    <button type="button" class="ui-btn ui-btn--ghost" (click)="clearFilters()">
+      <i class="fa-solid fa-filter-circle-xmark" aria-hidden="true"></i> مسح
+    </button>
+  }
+  <span class="ui-spacer"></span>
+  <button type="button" class="ui-btn ui-btn--primary" (click)="editing.set('new')">
+    <i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة منتج
+  </button>
+</div>
+
+@if (products.error(); as err) {
+  <app-error-state [message]="err" (retry)="products.reload()" />
+} @else if (!products.loading() && !products.items().length) {
+  @if (hasFilters()) {
+    <app-empty-state
+      icon="fa-magnifying-glass"
+      title="لا توجد نتائج"
+      message="جرّب كلمات بحث أو فلاتر أخرى."
+    >
+      <button type="button" class="ui-btn ui-btn--soft" (click)="clearFilters()">
+        مسح الفلاتر
+      </button>
+    </app-empty-state>
+  } @else {
+    <app-empty-state
+      icon="fa-box-open"
+      title="لا توجد منتجات بعد"
+      message="أضف منتجاتك ليتمكن العملاء من الطلب."
+    >
+      <button type="button" class="ui-btn ui-btn--primary" (click)="editing.set('new')">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة أول منتج
+      </button>
+    </app-empty-state>
+  }
+} @else {
+  <div class="ui-table-wrap" [class.is-loading]="products.loading()">
+    <table class="ui-table">
+      <thead>
+        <tr>
+          <th>المنتج</th>
+          <th>التصنيف</th>
+          <th>السعر</th>
+          @if (hasStock()) {
+            <th>المخزون</th>
+          } @else {
+            <th>التحضير</th>
+          }
+          <th>متاح</th>
+          <th><span class="visually-hidden">إجراءات</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (products.loading() && !products.items().length) {
+          @for (i of 6 | range; track i) {
+            <tr>
+              <td colspan="6"><span class="ui-skeleton" style="--h: 40px"></span></td>
+            </tr>
+          }
+        }
+        @for (p of products.items(); track p.id) {
+          <tr [class.is-off]="!p.isAvailable">
+            <td>
+              <div class="prod">
+                <span class="ui-avatar prod__img" style="--size: 48px">
+                  @if (p.imageUrl) {
+                    <img [src]="p.imageUrl" alt="" loading="lazy" />
+                  } @else {
+                    <i class="fa-solid fa-image" aria-hidden="true"></i>
+                  }
+                </span>
+                <div class="prod__text">
+                  <strong>{{ p.name }}</strong>
+                  <div class="prod__tags">
+                    @if (p.hasOffer) {
+                      <span class="ui-badge ui-badge--danger"
+                        ><i class="fa-solid fa-tag" aria-hidden="true"></i>عرض</span
+                      >
+                    }
+                    @if (p.requiresPrescription) {
+                      <span class="ui-badge ui-badge--info"
+                        ><i class="fa-solid fa-file-prescription" aria-hidden="true"></i>روشتة</span
+                      >
+                    }
+                    @if (p.isSpicy) {
+                      <span class="ui-badge ui-badge--warning">حار 🌶️</span>
+                    }
+                    @if (p.isVegetarian) {
+                      <span class="ui-badge ui-badge--success">نباتي</span>
+                    }
+                    @if (p.brand) {
+                      <small class="ui-muted">{{ p.brand }}</small>
+                    }
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td>{{ p.category || '—' }}</td>
+            <td class="price">
+              <strong class="ui-num">{{ p.price | egp }}</strong>
+              @if (p.priceBefore) {
+                <s class="ui-num">{{ p.priceBefore | egp }}</s>
+              }
+            </td>
+            @if (hasStock()) {
+              <td>
+                <span
+                  class="stock ui-num"
+                  [class.stock--out]="!p.stockQuantity"
+                  [class.stock--low]="p.stockQuantity && p.stockQuantity <= 5"
+                >
+                  {{ p.stockQuantity ?? 0 }}
+                  @if (p.unit) {
+                    <small>{{ p.unit }}</small>
+                  }
+                </span>
+                @if (!p.stockQuantity) {
+                  <small class="stock__hint">نفد</small>
+                }
+              </td>
+            } @else {
+              <td>
+                <span class="ui-num">{{ p.preparationTimeMinutes ?? 0 }}</span> دقيقة
+              </td>
+            }
+            <td>
+              <label class="ui-switch">
+                <input
+                  type="checkbox"
+                  [checked]="p.isAvailable"
+                  [disabled]="isBusy(p.id)"
+                  (change)="toggleAvailability(p, $event)"
+                  [attr.aria-label]="'إتاحة ' + p.name"
+                />
+                <span></span>
+              </label>
+            </td>
+            <td>
+              <div class="actions">
+                <button
+                  type="button"
+                  class="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon"
+                  (click)="editing.set(p)"
+                  [attr.aria-label]="'تعديل ' + p.name"
+                  data-tip="تعديل"
+                >
+                  <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                </button>
+                <button
+                  type="button"
+                  class="ui-btn ui-btn--danger-soft ui-btn--sm ui-btn--icon"
+                  [class.is-loading]="isBusy(p.id)"
+                  (click)="remove(p)"
+                  [attr.aria-label]="'حذف ' + p.name"
+                  data-tip="حذف"
+                >
+                  <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <app-pagination
+    [currentPage]="products.page()"
+    [totalPages]="products.totalPages()"
+    (pageChange)="products.load($event)"
+  />
+}
+
+@if (editing(); as current) {
+  <app-product-form-dialog
+    [storeId]="ctx.storeId()"
+    [storeType]="storeType()"
+    [product]="current === 'new' ? null : current"
+    [categories]="categoryOptions()"
+    (saved)="onSaved()"
+    (closed)="editing.set(null)"
+  />
+}

@@ -1,0 +1,265 @@
+<div class="ui-page">
+  <nav class="crumbs" aria-label="مسار الصفحة">
+    <a routerLink="/talabat-vendor/orders"
+      ><i class="fa-solid fa-receipt" aria-hidden="true"></i> الطلبات</a
+    >
+    <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+    <span class="ui-num">#{{ orderId() }}</span>
+  </nav>
+
+  @let o = order.value();
+  @if (order.error(); as err) {
+    <app-error-state title="تعذّر تحميل الطلب" [message]="err" (retry)="order.reload()" />
+  } @else if (o) {
+    <!-- ══ Header + actions ══ -->
+    <header class="head ui-card">
+      <div class="head__row">
+        <div>
+          <div class="ui-row">
+            <h2 class="head__id ui-num">طلب #{{ o.id }}</h2>
+            <app-order-status [status]="o.status" />
+          </div>
+          <p class="head__meta">
+            {{ o.createdAt | cairoDate }} · {{ o.storeName }} — {{ o.branchName }}
+            @if (o.updatedAt) {
+              · آخر تحديث {{ o.updatedAt | cairoDate: 'relative' }}
+            }
+          </p>
+        </div>
+        <div class="head__total">
+          <small>الإجمالي</small>
+          <strong class="ui-num">{{ o.total | egp }}</strong>
+        </div>
+      </div>
+
+      @if (!isClosed()) {
+        <ol class="timeline" aria-label="مراحل الطلب">
+          @for (label of flowLabels; track $index) {
+            <li [class.is-done]="$index < step()" [class.is-current]="$index === step()">
+              <span class="timeline__dot"></span>
+              <span class="timeline__label">{{ label }}</span>
+            </li>
+          }
+        </ol>
+      } @else {
+        <div class="ui-callout ui-callout--danger">
+          <i class="fa-solid fa-ban" aria-hidden="true"></i>
+          <div>
+            <strong>{{
+              o.status === 'Cancelled' ? 'ألغى العميل هذا الطلب' : 'تم رفض هذا الطلب'
+            }}</strong>
+            @if (o.cancellationReason) {
+              — السبب: {{ o.cancellationReason }}
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Pharmacy: the prescription must be reviewed BEFORE accepting -->
+      @if (o.prescriptionImageUrl) {
+        <div class="rx" [class.is-pending]="o.status === 'Pending'">
+          <button
+            type="button"
+            class="rx__thumb"
+            (click)="showPrescription.set(true)"
+            aria-label="عرض الروشتة مكبرة"
+          >
+            <img [src]="o.prescriptionImageUrl" alt="صورة الروشتة" />
+            <span><i class="fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i></span>
+          </button>
+          <div>
+            <strong
+              ><i class="fa-solid fa-file-prescription" aria-hidden="true"></i> روشتة طبية
+              مرفقة</strong
+            >
+            <p>
+              @if (o.status === 'Pending') {
+                راجع الروشتة جيدًا وتأكد من مطابقتها للأدوية المطلوبة قبل قبول الطلب.
+              } @else {
+                الروشتة المرفقة مع الطلب.
+              }
+            </p>
+            <button
+              type="button"
+              class="ui-btn ui-btn--soft ui-btn--sm"
+              (click)="showPrescription.set(true)"
+            >
+              عرض بالحجم الكامل
+            </button>
+          </div>
+        </div>
+      }
+
+      <div class="head__actions">
+        <app-order-actions [order]="o" (changed)="onChanged()" />
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- ══ Items ══ -->
+      <section class="ui-card">
+        <div class="ui-card__header">
+          <h3 class="ui-card__title">المنتجات</h3>
+          <span class="ui-badge ui-num">{{ itemsCount() }} قطعة</span>
+        </div>
+        <ul class="items">
+          @for (item of o.items; track item.id) {
+            <li class="item">
+              <span class="ui-avatar" style="--size: 52px">
+                @if (item.productImageUrl) {
+                  <img [src]="item.productImageUrl" alt="" loading="lazy" />
+                } @else {
+                  <i class="fa-solid fa-box" aria-hidden="true"></i>
+                }
+              </span>
+              <div class="item__main">
+                <strong>{{ item.productName }}</strong>
+                <small class="ui-num">{{ item.unitPrice | egp }} × {{ item.quantity }}</small>
+                @if (item.notes) {
+                  <p class="item__note">
+                    <i class="fa-solid fa-comment-dots" aria-hidden="true"></i> {{ item.notes }}
+                  </p>
+                }
+              </div>
+              <span class="item__qty ui-num">×{{ item.quantity }}</span>
+              <strong class="ui-num">{{ item.lineTotal | egp }}</strong>
+            </li>
+          }
+        </ul>
+        <dl class="totals">
+          <div>
+            <dt>المجموع الفرعي</dt>
+            <dd class="ui-num">{{ o.subTotal | egp }}</dd>
+          </div>
+          <div>
+            <dt>
+              رسوم التوصيل (<span class="ui-num">{{ o.distanceKm }}</span> كم)
+            </dt>
+            <dd class="ui-num">{{ o.deliveryFee ? (o.deliveryFee | egp) : 'مجاني' }}</dd>
+          </div>
+          <div class="totals__grand">
+            <dt>الإجمالي</dt>
+            <dd class="ui-num">{{ o.total | egp }}</dd>
+          </div>
+        </dl>
+        <div class="pay">
+          <i class="fa-solid {{ PAYMENT[o.paymentMethod].icon }}" aria-hidden="true"></i>
+          طريقة الدفع: <strong>{{ PAYMENT[o.paymentMethod].label }}</strong>
+          @if (o.paymentMethod === 'CashOnDelivery') {
+            <span class="ui-badge ui-badge--warning"
+              >حصّل <span class="ui-num">{{ o.total | egp }}</span> عند التسليم</span
+            >
+          } @else {
+            <span class="ui-badge ui-badge--success">مدفوع</span>
+          }
+        </div>
+      </section>
+
+      <!-- ══ Customer & delivery ══ -->
+      <section class="ui-stack">
+        <div class="ui-card ui-card--padded customer">
+          <h3 class="ui-card__title">العميل</h3>
+          <div class="customer__row">
+            <span class="ui-avatar" style="--size: 44px">{{
+              (o.clientName || 'ع').charAt(0)
+            }}</span>
+            <div>
+              <strong>{{ o.clientName || 'عميل' }}</strong>
+              @if (o.clientPhone) {
+                <a class="customer__phone ui-num" [href]="'tel:' + o.clientPhone">{{
+                  o.clientPhone
+                }}</a>
+              }
+            </div>
+            @if (o.clientPhone) {
+              <a
+                class="ui-btn ui-btn--success ui-btn--icon"
+                [href]="'tel:' + o.clientPhone"
+                aria-label="اتصال بالعميل"
+              >
+                <i class="fa-solid fa-phone" aria-hidden="true"></i>
+              </a>
+            }
+          </div>
+          @if (o.notes) {
+            <div class="ui-callout ui-callout--warning">
+              <i class="fa-solid fa-note-sticky" aria-hidden="true"></i>
+              <div><strong>ملاحظات العميل:</strong> {{ o.notes }}</div>
+            </div>
+          }
+        </div>
+
+        <div class="ui-card ui-card--padded">
+          <div class="ui-row" style="margin-bottom: 12px">
+            <h3 class="ui-card__title">عنوان التوصيل</h3>
+            <span class="ui-spacer"></span>
+            <a
+              class="ui-btn ui-btn--ghost ui-btn--sm"
+              [href]="mapsLink()"
+              target="_blank"
+              rel="noopener"
+            >
+              <i class="fa-solid fa-diamond-turn-right" aria-hidden="true"></i> فتح في الخرائط
+            </a>
+          </div>
+          <p class="address">
+            <i class="fa-solid fa-location-dot" aria-hidden="true"></i> {{ o.deliveryAddress }}
+          </p>
+          <div class="geo">
+            <span class="geo__pin"><i class="fa-solid fa-map-pin" aria-hidden="true"></i></span>
+            <div class="geo__text">
+              <small>الإحداثيات</small>
+              <span class="ui-num">{{ o.deliveryLatitude }}, {{ o.deliveryLongitude }}</span>
+            </div>
+            <span class="geo__dist"
+              ><b class="ui-num">{{ o.distanceKm }}</b> كم من الفرع</span
+            >
+          </div>
+          <div class="geo-actions">
+            <a
+              class="ui-btn ui-btn--primary ui-btn--sm"
+              [href]="directionsLink()"
+              target="_blank"
+              rel="noopener"
+            >
+              <i class="fa-solid fa-route" aria-hidden="true"></i> الاتجاهات للعنوان
+            </a>
+            <a
+              class="ui-btn ui-btn--soft ui-btn--sm"
+              [href]="mapsLink()"
+              target="_blank"
+              rel="noopener"
+            >
+              <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> عرض على الخريطة
+            </a>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    @if (showPrescription()) {
+      <app-modal
+        title="الروشتة الطبية"
+        size="xl"
+        (closed)="showPrescription.set(false); zoomed.set(false)"
+      >
+        <button
+          type="button"
+          class="lightbox"
+          [class.is-zoomed]="zoomed()"
+          (click)="zoomed.set(!zoomed())"
+          [attr.aria-label]="zoomed() ? 'تصغير' : 'تكبير'"
+        >
+          <img [src]="o.prescriptionImageUrl" alt="صورة الروشتة" />
+        </button>
+        <p class="lightbox__hint">اضغط على الصورة للتكبير/التصغير</p>
+      </app-modal>
+    }
+  } @else {
+    <div class="ui-card ui-card--padded ui-stack">
+      <span class="ui-skeleton" style="--w: 30%; --h: 26px"></span>
+      <span class="ui-skeleton" style="--w: 50%"></span>
+      <span class="ui-skeleton" style="--h: 60px"></span>
+    </div>
+  }
+</div>

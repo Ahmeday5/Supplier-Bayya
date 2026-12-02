@@ -1,0 +1,127 @@
+<div class="ui-page">
+  <app-page-hero
+    icon="fa-gauge-high"
+    [eyebrow]="greeting() + '، ' + firstName() + ' 👋'"
+    title="نظرة سريعة على نشاطك اليوم"
+    subtitle="تابع الطلبات الجديدة والإيرادات وحالة محلاتك من مكان واحد."
+  >
+    <a hero-actions routerLink="/talabat-vendor/stores" class="ui-btn">
+      <i class="fa-solid fa-store" aria-hidden="true"></i> محلاتي
+    </a>
+    <a hero-actions routerLink="/talabat-vendor/orders" class="ui-btn ui-btn--primary">
+      <i class="fa-solid fa-receipt" aria-hidden="true"></i> كل الطلبات
+    </a>
+  </app-page-hero>
+
+  @if (stats.error(); as err) {
+    <app-error-state [message]="err" (retry)="stats.reload()" />
+  } @else {
+    @let s = stats.value();
+    <section class="kpis ui-stagger">
+      <!-- Pending orders: the call to action of the day -->
+      <a
+        class="kpi-hot ui-card ui-card--hover"
+        routerLink="/talabat-vendor/orders"
+        [queryParams]="{ tab: 'new' }"
+        [class.is-hot]="(s?.pendingOrders ?? 0) > 0"
+      >
+        <span class="kpi-hot__icon"><i class="fa-solid fa-bell" aria-hidden="true"></i></span>
+        <div class="kpi-hot__body">
+          <p>طلبات في انتظار القبول</p>
+          @if (s) {
+            <strong class="ui-num" [appCountUp]="s.pendingOrders"></strong>
+          } @else {
+            <span class="ui-skeleton" style="--h: 34px; --w: 60px"></span>
+          }
+        </div>
+        <span class="kpi-hot__cta">
+          راجعها الآن <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+        </span>
+      </a>
+
+      @for (k of kpis(); track k.label) {
+        <app-stat-card
+          [label]="k.label"
+          [icon]="k.icon"
+          [tone]="k.tone"
+          [format]="k.money ? 'money' : 'int'"
+          [value]="s ? k.value : null"
+        />
+      }
+    </section>
+    <p class="kpis__note">
+      <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+      الإيرادات تحسب الطلبات المُسلّمة فقط ولا تشمل رسوم التوصيل.
+    </p>
+
+    <section class="grid-2">
+      <!-- Latest pending orders -->
+      <div class="ui-card">
+        <div class="ui-card__header">
+          <h3 class="ui-card__title">أحدث الطلبات الجديدة</h3>
+          <a
+            routerLink="/talabat-vendor/orders"
+            [queryParams]="{ tab: 'new' }"
+            class="ui-btn ui-btn--ghost ui-btn--sm"
+          >
+            عرض الكل
+          </a>
+        </div>
+        <div class="ui-card__body list">
+          @if (pending.loading() && !pending.value()) {
+            @for (i of 3 | range; track i) {
+              <span class="ui-skeleton" style="--h: 56px"></span>
+            }
+          } @else if (pending.value()?.items?.length) {
+            @for (o of pending.value()!.items; track o.id) {
+              <a class="order-row" [routerLink]="['/talabat-vendor/orders', o.id]">
+                <span class="order-row__id ui-num">#{{ o.id }}</span>
+                <div class="order-row__main">
+                  <strong>{{ o.storeName }}</strong>
+                  <small
+                    >{{ o.branchName }} · {{ o.items.length }} منتج ·
+                    {{ o.createdAt | cairoDate: 'relative' }}</small
+                  >
+                </div>
+                <strong class="ui-num">{{ o.total | egp }}</strong>
+                <i class="fa-solid fa-chevron-left order-row__go" aria-hidden="true"></i>
+              </a>
+            }
+          } @else {
+            <div class="calm">
+              <i class="fa-solid fa-mug-hot" aria-hidden="true"></i>
+              <p>لا توجد طلبات جديدة حاليًا — سننبهك فور وصول أي طلب.</p>
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Business summary -->
+      <div class="ui-card">
+        <div class="ui-card__header">
+          <h3 class="ui-card__title">نشاطك</h3>
+        </div>
+        <div class="ui-card__body summary">
+          @for (item of summary(); track item.label) {
+            <a class="summary__item" routerLink="/talabat-vendor/stores">
+              <span class="summary__icon"
+                ><i class="fa-solid {{ item.icon }}" aria-hidden="true"></i
+              ></span>
+              <span class="summary__label">{{ item.label }}</span>
+              <strong class="ui-num">{{ item.value ?? '—' }}</strong>
+            </a>
+          }
+          @if (s && s.storesCount === 0) {
+            <div class="ui-callout">
+              <i class="fa-solid fa-lightbulb" aria-hidden="true"></i>
+              <div>
+                ابدأ بإضافة أول محل، ثم أضف فرعًا واحدًا على الأقل ومنتجاتك ليظهر للعملاء.
+                <a routerLink="/talabat-vendor/stores" [queryParams]="{ new: 1 }">إضافة محل</a>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    </section>
+  }
+</div>

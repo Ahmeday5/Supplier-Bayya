@@ -1,33 +1,123 @@
-<div class="All-Pagination mt-3" dir="ltr" *ngIf="totalPages > 1">
-  <nav>
-    <ul class="pagination justify-content-center">
-      <!-- زر الصفحة السابقة -->
-      <li class="page-item" [ngClass]="{'disabled': currentPage === 1}">
-        <button class="page-link" (click)="onPageChange(currentPage - 1)">
-          <i class="fa-solid fa-left-long"></i>
-        </button>
-      </li>
-      <!-- أرقام الصفحات المرئية -->
-      @for (item of pages; track item.type + (item.value || 0)) {
-      @if (item.type === 'page') {
-        <li class="page-item" [ngClass]="{'active': currentPage === item.value}">
-          <button class="page-link" (click)="onPageChange(item.value)">
-            {{ item.value }}
+@if (visible()) {
+  <nav class="pager" aria-label="التنقل بين الصفحات">
+    <div class="pager__info">
+      @if (range(); as r) {
+        <span>
+          عرض <strong class="ui-num">{{ r.from }}–{{ r.to }}</strong> من
+          <strong class="ui-num">{{ r.total }}</strong>
+        </span>
+      } @else {
+        <span>
+          صفحة <strong class="ui-num">{{ currentPage() }}</strong> من
+          <strong class="ui-num">{{ totalPages() }}</strong>
+        </span>
+      }
+
+      @if (pageSizeOptions().length) {
+        <label class="pager__size">
+          <span>لكل صفحة</span>
+          <select
+            class="ui-select"
+            [value]="pageSize()"
+            (change)="changeSize($any($event.target).value)"
+          >
+            @for (size of pageSizeOptions(); track size) {
+              <option [value]="size">{{ size }}</option>
+            }
+          </select>
+        </label>
+      }
+    </div>
+
+    @if (totalPages() > 1) {
+      <ul class="pager__list">
+        <li>
+          <button
+            type="button"
+            class="pager__btn pager__btn--edge"
+            [disabled]="currentPage() === 1"
+            (click)="onPageChange(1)"
+            aria-label="الصفحة الأولى"
+            title="الصفحة الأولى"
+          >
+            <i class="fa-solid fa-angles-right" aria-hidden="true"></i>
           </button>
         </li>
-      }
-      @if (item.type === 'ellipsis') {
-        <li class="page-item disabled">
-          <span class="page-link ellipsis">...</span>
+        <li>
+          <button
+            type="button"
+            class="pager__btn pager__btn--nav"
+            [disabled]="currentPage() === 1"
+            (click)="onPageChange(currentPage() - 1)"
+            aria-label="الصفحة السابقة"
+          >
+            <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+            <span class="pager__nav-text">السابق</span>
+          </button>
         </li>
+
+        <!-- track $index: the two "…" items have the same content -->
+        @for (item of pages(); track $index) {
+          <li class="pager__num">
+            @if (item.type === 'page') {
+              <button
+                type="button"
+                class="pager__btn ui-num"
+                [class.is-active]="currentPage() === item.value"
+                [attr.aria-current]="currentPage() === item.value ? 'page' : null"
+                (click)="onPageChange(item.value)"
+              >
+                {{ item.value }}
+              </button>
+            } @else {
+              <span class="pager__ellipsis" aria-hidden="true">…</span>
+            }
+          </li>
+        }
+        <li class="pager__mobile-pos ui-num" aria-hidden="true">
+          {{ currentPage() }} / {{ totalPages() }}
+        </li>
+
+        <li>
+          <button
+            type="button"
+            class="pager__btn pager__btn--nav"
+            [disabled]="currentPage() === totalPages()"
+            (click)="onPageChange(currentPage() + 1)"
+            aria-label="الصفحة التالية"
+          >
+            <span class="pager__nav-text">التالي</span>
+            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+          </button>
+        </li>
+        <li>
+          <button
+            type="button"
+            class="pager__btn pager__btn--edge"
+            [disabled]="currentPage() === totalPages()"
+            (click)="onPageChange(totalPages())"
+            aria-label="الصفحة الأخيرة"
+            title="الصفحة الأخيرة"
+          >
+            <i class="fa-solid fa-angles-left" aria-hidden="true"></i>
+          </button>
+        </li>
+      </ul>
+
+      @if (showJump()) {
+        <form class="pager__jump" (submit)="$event.preventDefault(); jump(jumpInput)">
+          <label for="pager-jump">اذهب إلى</label>
+          <input
+            #jumpInput
+            id="pager-jump"
+            class="ui-input ui-num"
+            type="number"
+            min="1"
+            [max]="totalPages()"
+            placeholder="#"
+          />
+        </form>
       }
-      }
-      <!-- زر الصفحة التالية -->
-      <li class="page-item" [ngClass]="{'disabled': currentPage === totalPages}">
-        <button class="page-link" (click)="onPageChange(currentPage + 1)">
-          <i class="fa-solid fa-right-long"></i>
-        </button>
-      </li>
-    </ul>
+    }
   </nav>
-</div>
+}

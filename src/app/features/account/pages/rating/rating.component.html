@@ -1,0 +1,116 @@
+<div class="ui-page">
+  <app-page-hero icon="fa-star" title="التقييمات" subtitle="آراء العملاء في خدمتك ومنتجاتك." />
+
+  @let data = ratings.value();
+  @if (ratings.error(); as err) {
+    <app-error-state [message]="err" (retry)="ratings.reload()" />
+  } @else if (!data) {
+    <div class="layout">
+      <span class="ui-skeleton" style="--h: 280px; border-radius: 16px"></span>
+      <div class="ui-stack">
+        @for (i of 4 | range; track i) {
+          <span class="ui-skeleton" style="--h: 96px; border-radius: 16px"></span>
+        }
+      </div>
+    </div>
+  } @else if (!data.totalRates && !data.ratings.length) {
+    <app-empty-state
+      icon="fa-star"
+      title="لا توجد تقييمات بعد"
+      message="ستظهر تقييمات العملاء هنا بعد توصيل طلباتهم."
+    />
+  } @else {
+    <div class="layout">
+      <!-- Summary -->
+      <aside class="summary ui-card">
+        <p class="summary__avg ui-num">{{ data.averageRate.toFixed(1) }}</p>
+        <div class="stars stars--lg" [attr.aria-label]="'متوسط ' + data.averageRate + ' من 5'">
+          @for (s of fiveStars; track s) {
+            <i
+              class="fa-star"
+              [class.fa-solid]="s <= data.averageRate + 0.25"
+              [class.fa-regular]="s > data.averageRate + 0.25"
+              aria-hidden="true"
+            ></i>
+          }
+        </div>
+        <p class="summary__count">
+          من <span class="ui-num">{{ data.totalRates }}</span> تقييم
+        </p>
+
+        <ul class="bars">
+          @for (d of distribution(); track d.star) {
+            <li>
+              <button
+                type="button"
+                class="bar"
+                [class.is-on]="query.value().stars === d.star"
+                [attr.aria-pressed]="query.value().stars === d.star"
+                (click)="filterBy(d.star)"
+              >
+                <span class="bar__label ui-num"
+                  >{{ d.star }} <i class="fa-solid fa-star" aria-hidden="true"></i
+                ></span>
+                <span class="bar__track"
+                  ><span class="bar__fill" [style.width.%]="d.percent"></span
+                ></span>
+                <span class="bar__count ui-num">{{ d.count }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+        @if (query.value().stars) {
+          <button
+            type="button"
+            class="ui-btn ui-btn--ghost ui-btn--sm ui-btn--block"
+            (click)="query.set({ stars: 0, page: 1 })"
+          >
+            عرض كل التقييمات
+          </button>
+        }
+      </aside>
+
+      <!-- Reviews -->
+      <section>
+        @for (r of visible(); track r.id) {
+          <article class="review ui-card">
+            <span class="ui-avatar review__avatar">{{ initials(r.buyerName) }}</span>
+            <div class="review__body">
+              <div class="review__head">
+                <strong>{{ r.buyerName || 'عميل' }}</strong>
+                <div class="stars" [attr.aria-label]="r.rate + ' من 5'">
+                  @for (s of fiveStars; track s) {
+                    <i
+                      class="fa-star"
+                      [class.fa-solid]="s <= r.rate"
+                      [class.fa-regular]="s > r.rate"
+                      aria-hidden="true"
+                    ></i>
+                  }
+                </div>
+                <span class="ui-spacer"></span>
+                <small>{{ r.createdAt | arDate }}</small>
+              </div>
+              <p class="review__text" [class.is-empty]="!r.comment">
+                {{ r.comment || 'بدون تعليق' }}
+              </p>
+            </div>
+          </article>
+        } @empty {
+          <app-empty-state
+            icon="fa-filter"
+            [title]="'لا توجد تقييمات ' + query.value().stars + ' نجوم'"
+          />
+        }
+
+        <app-pagination
+          [currentPage]="page()"
+          [totalPages]="totalPages()"
+          [totalItems]="total()"
+          [pageSize]="pageSize"
+          (pageChange)="query.set({ page: $event })"
+        />
+      </section>
+    </div>
+  }
+</div>

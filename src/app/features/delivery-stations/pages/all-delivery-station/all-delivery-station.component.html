@@ -1,0 +1,137 @@
+<div class="ui-page" [class.has-bar]="selectedCount() > 0">
+  <nav class="crumbs" aria-label="مسار الصفحة">
+    <a routerLink="/delivery-stations"
+      ><i class="fa-solid fa-location-dot" aria-hidden="true"></i> مناطق التوصيل</a
+    >
+    <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+    <span>إضافة مناطق</span>
+  </nav>
+
+  <app-page-hero
+    icon="fa-map-location-dot"
+    eyebrow="مناطق التوصيل"
+    title="إضافة مناطق توصيل"
+    subtitle="اختر المناطق التي ستوصّل لها، وحدد أقل قيمة طلب تقبلها في كل منطقة."
+  >
+    <a hero-actions routerLink="/delivery-stations" class="ui-btn">
+      <i class="fa-solid fa-arrow-right" aria-hidden="true"></i> مناطقي
+    </a>
+  </app-page-hero>
+
+  @if (stations.error(); as err) {
+    <app-error-state [message]="err" (retry)="stations.reload()" />
+  } @else if (stations.loading() && !stations.value()) {
+    <div class="grid">
+      @for (i of 9 | range; track i) {
+        <span class="ui-skeleton" style="--h: 64px; border-radius: 14px"></span>
+      }
+    </div>
+  } @else if (!stations.value()?.length) {
+    <app-empty-state icon="fa-map" title="لا توجد مناطق متاحة حاليًا" />
+  } @else {
+    <div class="toolbar">
+      <app-search-input
+        class="toolbar__search"
+        placeholder="ابحث عن منطقة…"
+        [value]="query.value().q"
+        [debounce]="150"
+        (search)="query.set({ q: $event })"
+      />
+      <button
+        type="button"
+        class="ui-btn ui-btn--ghost"
+        (click)="toggleAllVisible()"
+        [disabled]="!filtered().length"
+      >
+        <i
+          class="fa-regular"
+          [class.fa-square-check]="!allVisibleSelected()"
+          [class.fa-square-minus]="allVisibleSelected()"
+          aria-hidden="true"
+        ></i>
+        {{ allVisibleSelected() ? 'إلغاء تحديد الظاهر' : 'تحديد كل الظاهر' }}
+      </button>
+    </div>
+
+    <div class="grid">
+      @for (s of filtered(); track s.id) {
+        @let added = isAdded(s);
+        @let selected = isSelected(s.id);
+        <div class="zone" [class.is-selected]="selected" [class.is-added]="added">
+          <label class="zone__pick">
+            <input
+              type="checkbox"
+              [checked]="selected || added"
+              [disabled]="added"
+              (change)="toggle(s)"
+            />
+            <span class="zone__check" aria-hidden="true"><i class="fa-solid fa-check"></i></span>
+            <span class="zone__name">{{ s.name }}</span>
+            @if (added) {
+              <span class="ui-badge ui-badge--success">مضافة</span>
+            }
+          </label>
+
+          @if (selected) {
+            @let ctrl = control(s.id);
+            <div class="zone__min">
+              <label class="ui-field__label" [for]="'min-' + s.id">الحد الأدنى للطلب</label>
+              <div class="ui-input-group">
+                <input
+                  [id]="'min-' + s.id"
+                  type="number"
+                  min="1"
+                  step="1"
+                  class="ui-input ui-num"
+                  [formControl]="ctrl"
+                />
+                <span class="ui-input-group__addon">ج.م</span>
+              </div>
+              @if (errorOf(ctrl); as e) {
+                <span class="ui-field__error">{{ e }}</span>
+              }
+            </div>
+          }
+        </div>
+      } @empty {
+        <p class="no-match">لا توجد منطقة باسم «{{ query.value().q }}»</p>
+      }
+    </div>
+  }
+</div>
+
+<!-- Sticky selection bar -->
+@if (selectedCount() > 0) {
+  <div class="bar" role="region" aria-label="المناطق المحددة">
+    <div class="bar__count">
+      <span class="ui-num">{{ selectedCount() }}</span>
+      <span>منطقة محددة</span>
+      <button type="button" class="bar__clear" (click)="clear()">مسح</button>
+    </div>
+
+    <form class="bar__bulk" (ngSubmit)="applyBulk()">
+      <label for="bulk-min">حد أدنى للكل</label>
+      <div class="ui-input-group">
+        <input
+          id="bulk-min"
+          type="number"
+          min="1"
+          step="1"
+          class="ui-input ui-num"
+          [formControl]="bulk"
+        />
+        <span class="ui-input-group__addon">ج.م</span>
+      </div>
+      <button type="submit" class="ui-btn ui-btn--ghost">تطبيق</button>
+    </form>
+
+    <button
+      type="button"
+      class="ui-btn ui-btn--primary"
+      [class.is-loading]="saving()"
+      (click)="submit()"
+    >
+      <i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة المناطق
+    </button>
+  </div>
+}

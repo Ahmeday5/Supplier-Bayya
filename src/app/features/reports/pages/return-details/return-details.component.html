@@ -1,0 +1,76 @@
+<nav class="crumbs" aria-label="مسار الصفحة">
+  <a routerLink="/reports/returns"
+    ><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> المرتجعات</a
+  >
+  <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+  <span class="ui-num">#{{ id() }}</span>
+</nav>
+
+@let r = returnOrder();
+@if (errorMessage() && !loading()) {
+  <app-error-state title="تعذّر تحميل المرتجع" [message]="errorMessage()!" (retry)="retry()" />
+} @else if (r) {
+  <header class="head ui-card">
+    <div class="head__main">
+      <span class="head__icon"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></span>
+      <div>
+        <h3 class="head__title ui-num">مرتجع الطلب #{{ r.supplierOrderId }}</h3>
+        <p class="head__meta">
+          {{ r.buyerName || 'عميل' }} · تاريخ الطلب {{ r.orderDate | arDate }}
+        </p>
+      </div>
+    </div>
+    <dl class="head__stats">
+      <div>
+        <dt>المنتجات</dt>
+        <dd class="ui-num">{{ r.items.length }}</dd>
+      </div>
+      <div>
+        <dt>الكمية</dt>
+        <dd class="ui-num">{{ r.totalReturnedQuantity }}</dd>
+      </div>
+      <div>
+        <dt>قيمة الاسترداد</dt>
+        <dd class="ui-num refund">{{ r.totalRefundAmount | egp }}</dd>
+      </div>
+    </dl>
+  </header>
+
+  <div class="ui-table-wrap">
+    <table class="ui-table">
+      <thead>
+        <tr>
+          <th>المنتج</th>
+          <th>الكمية المرتجعة</th>
+          <th>سعر الوحدة</th>
+          <th>القيمة</th>
+          <th>تاريخ الإرجاع</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of r.items; track item.id; let i = $index) {
+          <tr>
+            <td>
+              <span class="idx ui-num">{{ i + 1 }}</span>
+              <strong>{{ item.productName }}</strong>
+            </td>
+            <td>
+              <span class="qty ui-num">×{{ item.returnedQuantity }}</span>
+            </td>
+            <td class="ui-num">{{ item.unitPrice | egp }}</td>
+            <td class="ui-num">
+              <strong>{{ refundOf(item.unitPrice, item.returnedQuantity) | egp }}</strong>
+            </td>
+            <td class="nowrap">{{ item.returnDate | arDate }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+} @else {
+  <div class="ui-card ui-card--padded ui-stack">
+    <span class="ui-skeleton" style="--w: 35%; --h: 22px"></span>
+    <span class="ui-skeleton" style="--w: 50%"></span>
+    <span class="ui-skeleton" style="--h: 160px"></span>
+  </div>
+}

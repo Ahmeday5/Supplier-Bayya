@@ -1,0 +1,202 @@
+<app-modal
+  [title]="isEdit() ? 'تعديل المنتج' : 'إضافة إلى منتجاتي'"
+  size="md"
+  [dismissible]="!saving()"
+  (closed)="closed.emit()"
+>
+  <div class="product">
+    <span class="product__img">
+      @if (header().image) {
+        <img [src]="header().image" alt="" />
+      } @else {
+        <i class="fa-solid fa-box" aria-hidden="true"></i>
+      }
+    </span>
+    <div class="product__text">
+      <strong>{{ header().name }}</strong>
+      @if (header().meta) {
+        <small>{{ header().meta }}</small>
+      }
+    </div>
+  </div>
+
+  <form id="product-form" class="ui-stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <!-- Pricing -->
+    <section>
+      <h3 class="ui-form-section__title">
+        <i class="fa-solid fa-tag" aria-hidden="true"></i> التسعير
+      </h3>
+      <div class="ui-form-grid" style="--ui-form-min: 170px">
+        <div class="ui-field">
+          <label class="ui-field__label" for="pf-now"
+            >السعر الحالي <span class="req">*</span></label
+          >
+          <div class="ui-input-group">
+            <input
+              id="pf-now"
+              type="number"
+              step="0.01"
+              min="0.01"
+              class="ui-input ui-num"
+              formControlName="priceNow"
+              placeholder="0.00"
+            />
+            <span class="ui-input-group__addon">ج.م</span>
+          </div>
+          @if (errorOf(form.controls.priceNow); as e) {
+            <span class="ui-field__error">{{ e }}</span>
+          }
+        </div>
+        <div class="ui-field">
+          <label class="ui-field__label" for="pf-before">السعر قبل الخصم</label>
+          <div class="ui-input-group">
+            <input
+              id="pf-before"
+              type="number"
+              step="0.01"
+              min="0"
+              class="ui-input ui-num"
+              formControlName="priceBefore"
+              placeholder="اختياري"
+            />
+            <span class="ui-input-group__addon">ج.م</span>
+          </div>
+          @let beforeError = errorOf(form.controls.priceBefore);
+          @if (
+            form.errors?.['offer'] &&
+            (form.controls.priceBefore.touched || form.controls.priceBefore.dirty)
+          ) {
+            <span class="ui-field__error">{{ form.errors?.['offer'] }}</span>
+          } @else if (beforeError) {
+            <span class="ui-field__error">{{ beforeError }}</span>
+          } @else {
+            <span class="ui-field__hint">املأه ليظهر المنتج كعرض</span>
+          }
+        </div>
+      </div>
+      @if (discount(); as d) {
+        <div class="offer">
+          <i class="fa-solid fa-fire" aria-hidden="true"></i>
+          سيظهر كعرض: خصم <strong class="ui-num">{{ d.percent }}%</strong> — يوفّر العميل
+          <strong class="ui-num">{{ d.saved | egp }}</strong>
+        </div>
+      }
+    </section>
+
+    <!-- Stock -->
+    <section>
+      <h3 class="ui-form-section__title">
+        <i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> المخزون والطلب
+      </h3>
+      <div class="ui-form-grid" style="--ui-form-min: 170px">
+        <div class="ui-field">
+          <label class="ui-field__label" for="pf-qty"
+            >الكمية المتاحة <span class="req">*</span></label
+          >
+          <input
+            id="pf-qty"
+            type="number"
+            step="1"
+            min="0"
+            class="ui-input ui-num"
+            formControlName="quantity"
+          />
+          @if (errorOf(form.controls.quantity); as e) {
+            <span class="ui-field__error">{{ e }}</span>
+          }
+        </div>
+        <div class="ui-field">
+          <label class="ui-field__label" for="pf-max"
+            >أقصى كمية في الطلب <span class="req">*</span></label
+          >
+          <input
+            id="pf-max"
+            type="number"
+            step="1"
+            min="1"
+            class="ui-input ui-num"
+            formControlName="maxOrderLimit"
+          />
+          @if (errorOf(form.controls.maxOrderLimit); as e) {
+            <span class="ui-field__error">{{ e }}</span>
+          } @else if (limitAboveStock()) {
+            <span class="ui-field__hint warn">
+              <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> أكبر من الكمية
+              المتاحة
+            </span>
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- Visibility -->
+    <section>
+      <h3 class="ui-form-section__title">
+        <i class="fa-solid fa-eye" aria-hidden="true"></i> الظهور للعملاء
+      </h3>
+      <div class="segmented" role="radiogroup" aria-label="حالة النشر">
+        <button
+          type="button"
+          role="radio"
+          class="segmented__opt"
+          [class.is-on]="form.controls.status.value === 'Active'"
+          [attr.aria-checked]="form.controls.status.value === 'Active'"
+          (click)="setStatus('Active')"
+        >
+          <i class="fa-solid fa-globe" aria-hidden="true"></i>
+          <span><strong>منشور</strong><small>يظهر للعملاء فورًا</small></span>
+        </button>
+        <button
+          type="button"
+          role="radio"
+          class="segmented__opt"
+          [class.is-on]="form.controls.status.value === 'NotActive'"
+          [attr.aria-checked]="form.controls.status.value === 'NotActive'"
+          (click)="setStatus('NotActive')"
+        >
+          <i class="fa-solid fa-eye-slash" aria-hidden="true"></i>
+          <span><strong>مسودة</strong><small>محفوظ ولا يظهر</small></span>
+        </button>
+      </div>
+    </section>
+
+    <div class="ui-field">
+      <label class="ui-field__label" for="pf-desc">وصف المنتج</label>
+      <textarea
+        id="pf-desc"
+        class="ui-textarea"
+        formControlName="productDescription"
+        maxlength="1000"
+        placeholder="معلومات إضافية تظهر للعميل (اختياري)"
+      ></textarea>
+      <span class="ui-field__hint counter ui-num"
+        >{{ form.controls.productDescription.value.length }}/1000</span
+      >
+    </div>
+  </form>
+
+  <div modal-footer class="ui-row">
+    <button
+      type="button"
+      class="ui-btn ui-btn--ghost"
+      [disabled]="saving()"
+      (click)="closed.emit()"
+    >
+      إلغاء
+    </button>
+    <button
+      type="submit"
+      form="product-form"
+      class="ui-btn ui-btn--primary"
+      [class.is-loading]="saving()"
+    >
+      <i
+        class="fa-solid"
+        [class.fa-check]="isEdit()"
+        [class.fa-plus]="!isEdit()"
+        aria-hidden="true"
+      ></i>
+      {{ isEdit() ? 'حفظ التعديلات' : 'إضافة المنتج' }}
+    </button>
+  </div>
+</app-modal>

@@ -1,29 +1,22 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { AppComponent } from './app.component';
 
 describe('AppComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
+      providers: [provideRouter([])],
     }).compileComponents();
   });
 
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
-
-  it(`should have the 'SupplierBayya' title`, () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    const app = fixture.componentInstance;
-    expect(app.title).toEqual('SupplierBayya');
-  });
-
-  it('should render title', () => {
+  it('hosts the router outlet and the global UI (toasts, confirm dialog)', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, SupplierBayya');
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('router-outlet')).not.toBeNull();
+    expect(el.querySelector('app-toast-container')).not.toBeNull();
+    expect(el.querySelector('app-confirm-dialog')).not.toBeNull();
   });
 });

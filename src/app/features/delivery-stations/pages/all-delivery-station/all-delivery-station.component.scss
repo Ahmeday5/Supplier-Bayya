@@ -1,0 +1,227 @@
+:host {
+  display: block;
+  position: relative;
+}
+
+// Leave room so the sticky bar never hides the last zones.
+.has-bar {
+  padding-bottom: 110px;
+}
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: var(--sp-4);
+  font-size: var(--fs-sm);
+  color: var(--c-muted);
+
+  a {
+    color: var(--c-muted);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--c-primary-600);
+    }
+  }
+
+  > i {
+    font-size: 0.6rem;
+  }
+
+  span {
+    color: var(--c-ink-900);
+    font-weight: 600;
+  }
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+
+  &__search {
+    flex: 0 1 340px;
+  }
+}
+
+.grid {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  align-items: start;
+}
+
+.zone {
+  border: 1.5px solid var(--c-border);
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+  transition:
+    border-color var(--t-fast),
+    box-shadow var(--t-base),
+    background var(--t-base);
+
+  &:hover:not(.is-added) {
+    border-color: var(--c-primary-300);
+  }
+
+  &.is-selected {
+    border-color: var(--c-primary-600);
+    background: var(--c-primary-50);
+    box-shadow: var(--sh-focus);
+  }
+
+  &.is-added {
+    background: var(--c-surface-2);
+  }
+
+  &__pick {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px;
+    cursor: pointer;
+
+    input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    input:focus-visible + .zone__check {
+      box-shadow: var(--sh-focus);
+    }
+
+    input:disabled {
+      cursor: default;
+    }
+  }
+
+  &.is-added &__pick {
+    cursor: default;
+  }
+
+  &__check {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--c-border-strong);
+    border-radius: 6px;
+    background: var(--c-surface);
+    color: transparent;
+    font-size: 10px;
+    transition: all var(--t-fast);
+  }
+
+  &.is-selected &__check {
+    border-color: var(--c-primary-600);
+    background: var(--c-primary-600);
+    color: #fff;
+    transform: scale(1.05);
+  }
+
+  &.is-added &__check {
+    border-color: var(--c-success);
+    background: var(--c-success);
+    color: #fff;
+  }
+
+  &__name {
+    flex: 1;
+    font-weight: 600;
+    color: var(--c-ink-900);
+  }
+
+  &__min {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0 14px 14px;
+    animation: ui-fade-up var(--t-base) var(--ease-out) backwards;
+  }
+}
+
+.no-match {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: var(--sp-6);
+  text-align: center;
+  color: var(--c-muted);
+}
+
+// Sticky action bar
+.bar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4);
+  width: min(100% - 32px, 980px);
+  margin: -94px auto 16px;
+  padding: 12px 16px;
+  border-radius: var(--r-xl);
+  background: var(--c-ink-900);
+  color: #c8d2e6;
+  box-shadow: var(--sh-lg);
+  animation: ui-fade-up var(--t-slow) var(--ease-spring) backwards;
+
+  &__count {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    font-size: var(--fs-sm);
+
+    .ui-num {
+      display: grid;
+      place-items: center;
+      min-width: 28px;
+      height: 28px;
+      padding: 0 6px;
+      border-radius: var(--r-full);
+      background: var(--c-primary-600);
+      color: #fff;
+      font-weight: 700;
+    }
+  }
+
+  &__clear {
+    border: 0;
+    background: none;
+    color: #93b4fb;
+    font: inherit;
+    font-size: var(--fs-sm);
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__bulk {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--fs-sm);
+
+    .ui-input-group {
+      width: 140px;
+    }
+
+    .ui-btn--ghost {
+      color: #fff;
+
+      &:hover {
+        background: rgba(255, 255, 255, 0.1);
+      }
+    }
+  }
+}

@@ -1,0 +1,210 @@
+// Global element defaults, the app canvas and motion keyframes.
+
+html {
+  // 14px root: the whole UI is a notch denser.
+  font-size: 14px;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  direction: rtl;
+  font-family: var(--font-sans) !important;
+  font-size: var(--fs-base);
+  color: var(--c-text);
+  background: var(--c-bg);
+}
+
+::selection {
+  background: var(--c-primary-200);
+  color: var(--c-ink-900);
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-primary-500);
+  outline-offset: 2px;
+}
+
+// Slim, unobtrusive scrollbars
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--c-border-strong) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--c-border-strong);
+  border-radius: var(--r-full);
+}
+
+img {
+  max-width: 100%;
+}
+
+// ── App canvas: soft blue mesh + faint dot grid (never plain white) ──
+.shell__content {
+  background:
+    radial-gradient(900px 500px at 100% -10%, rgba(59, 108, 240, 0.14), transparent 60%),
+    radial-gradient(700px 500px at -10% 110%, rgba(34, 184, 240, 0.12), transparent 60%),
+    radial-gradient(rgba(28, 65, 184, 0.07) 1px, transparent 1px) 0 0 / 22px 22px,
+    var(--c-bg);
+  background-attachment: local;
+}
+
+// ── Motion ────────────────────────────────────────────────
+@keyframes ui-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ui-scale-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ui-shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
+@keyframes ui-pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(220, 47, 60, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(220, 47, 60, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(220, 47, 60, 0);
+  }
+}
+
+@keyframes ui-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ui-float {
+  50% {
+    transform: translate(-18px, 14px) scale(1.06);
+  }
+}
+
+@keyframes ui-shine {
+  from {
+    transform: translateX(120%) skewX(-20deg);
+  }
+  to {
+    transform: translateX(-220%) skewX(-20deg);
+  }
+}
+
+@keyframes ui-progress {
+  from {
+    inset-inline-start: -35%;
+  }
+  to {
+    inset-inline-start: 100%;
+  }
+}
+
+@keyframes ui-leave {
+  to {
+    opacity: 0;
+    transform: scale(0.94) translateY(6px);
+  }
+}
+
+// Every routed page fades in when it enters the shell.
+// `backwards` (not `both`): once finished the animation leaves no transform behind,
+// so it never becomes the containing block of position:fixed children (modals).
+.shell__content > router-outlet + * {
+  display: block;
+  animation: ui-fade-up var(--t-slow) var(--ease-out) backwards;
+}
+
+// Children appear one after another: <div class="ui-grid ui-stagger">…</div>
+.ui-stagger > * {
+  animation: ui-fade-up 0.55s var(--ease-out) backwards;
+
+  @for $i from 1 through 16 {
+    &:nth-child(#{$i}) {
+      animation-delay: #{($i - 1) * 45}ms;
+    }
+  }
+
+  &:nth-child(n + 17) {
+    animation-delay: 720ms;
+  }
+}
+
+// Thin indeterminate bar for background refreshes (no skeleton flash).
+.ui-progress {
+  position: relative;
+  height: 3px;
+  overflow: hidden;
+  border-radius: var(--r-full);
+  background: transparent;
+  transition: background var(--t-base);
+
+  &.is-active {
+    background: var(--c-primary-100);
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset-block: 0;
+      width: 35%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--c-accent), var(--c-primary-600));
+      animation: ui-progress 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+    }
+  }
+}
+
+// List items leaving after an action (e.g. an order moved to another tab).
+.ui-leaving {
+  pointer-events: none;
+  animation: ui-leave var(--t-slow) var(--ease-out) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

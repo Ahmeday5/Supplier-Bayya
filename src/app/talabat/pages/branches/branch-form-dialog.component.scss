@@ -1,0 +1,117 @@
+.layout {
+  display: grid;
+  gap: var(--sp-5);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: start;
+
+  @media (max-width: 1000px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.block {
+  padding: var(--sp-4);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+}
+
+.hours {
+  margin-top: var(--sp-3);
+}
+
+// Switch labels with a title + a hint line
+.ui-switch strong,
+.ui-switch small {
+  display: block;
+}
+
+.ui-switch small {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--c-muted);
+}
+
+.free {
+  margin-top: var(--sp-4);
+  padding: 12px;
+  border: 1px dashed var(--c-border-strong);
+  border-radius: var(--r-md);
+  transition:
+    background var(--t-base),
+    border-color var(--t-base);
+
+  &.is-on {
+    border-style: solid;
+    border-color: color-mix(in srgb, var(--c-success) 35%, transparent);
+    background: var(--c-success-soft);
+  }
+
+  &__field {
+    margin-top: 10px;
+    animation: ui-fade-up var(--t-base) var(--ease-out) backwards;
+
+    .ui-input {
+      background: var(--c-surface);
+    }
+  }
+}
+
+.preview {
+  margin-top: var(--sp-4);
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--c-primary-50);
+  border: 1px solid var(--c-primary-100);
+
+  &__title {
+    margin: 0 0 8px;
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    color: var(--c-primary-800);
+  }
+
+  &__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      font-size: var(--fs-sm);
+      color: var(--c-text-2);
+      border-bottom: 1px dashed var(--c-primary-100);
+
+      &:last-child {
+        border-bottom: 0;
+      }
+
+      strong {
+        color: var(--c-ink-900);
+      }
+
+      &.is-out strong {
+        color: var(--c-warning);
+        font-size: var(--fs-xs);
+      }
+    }
+  }
+
+  &__note {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 8px 0 0;
+    font-size: var(--fs-xs);
+    color: var(--c-success);
+    font-weight: 600;
+  }
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}

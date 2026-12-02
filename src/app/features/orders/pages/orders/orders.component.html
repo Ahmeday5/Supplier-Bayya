@@ -1,0 +1,229 @@
+<div class="ui-page">
+  <app-page-hero icon="fa-boxes-stacked" title="الطلبيات" [subtitle]="current().hint">
+    <button
+      hero-actions
+      type="button"
+      class="ui-btn"
+      (click)="refresh()"
+      [disabled]="orders.loading()"
+    >
+      <i class="fa-solid fa-rotate-right" [class.spin]="orders.loading()" aria-hidden="true"></i>
+      تحديث
+    </button>
+
+    <!-- Status tabs with live counts -->
+    <nav hero-extra class="tabs" aria-label="حالة الطلبيات">
+      @for (s of statuses; track s) {
+        @let cfg = STATUS[s];
+        @let count = counts.value()?.[s];
+        <button
+          type="button"
+          class="tab tab--{{ cfg.tone }}"
+          [class.is-active]="status() === s"
+          [attr.aria-pressed]="status() === s"
+          (click)="selectStatus(s)"
+        >
+          <span class="tab__icon"><i class="fa-solid {{ cfg.icon }}" aria-hidden="true"></i></span>
+          <span class="tab__text">
+            <span class="tab__label">{{ cfg.label }}</span>
+            @if (count === undefined) {
+              <span class="tab__count tab__count--loading"></span>
+            } @else if (count === null) {
+              <span class="tab__count">—</span>
+            } @else {
+              <span class="tab__count ui-num" [appCountUp]="count"></span>
+            }
+          </span>
+        </button>
+      }
+    </nav>
+  </app-page-hero>
+
+  <!-- Filters -->
+  @let f = query.value();
+  <div class="ui-filters">
+    <app-search-input
+      class="filters__search"
+      placeholder="ابحث بالعميل، الهاتف، المتجر، رقم الطلب أو منتج…"
+      [value]="f.q"
+      [debounce]="200"
+      (search)="setFilter({ q: $event })"
+    />
+    <select
+      class="ui-select"
+      aria-label="ترتيب"
+      [value]="f.sort"
+      (change)="setFilter({ sort: $any($event.target).value })"
+    >
+      @for (s of sorts; track s.value) {
+        <option [value]="s.value">{{ s.label }}</option>
+      }
+    </select>
+    <button
+      type="button"
+      class="ui-btn"
+      [class.ui-btn--soft]="filtersOpen()"
+      (click)="filtersOpen.set(!filtersOpen())"
+      [attr.aria-expanded]="filtersOpen()"
+    >
+      <i class="fa-solid fa-sliders" aria-hidden="true"></i> فلاتر متقدمة
+      <i
+        class="fa-solid fa-chevron-down caret"
+        [class.is-open]="filtersOpen()"
+        aria-hidden="true"
+      ></i>
+    </button>
+
+    @if (filtersOpen()) {
+      <div class="advanced">
+        <label class="ui-field">
+          <span class="ui-field__label">طريقة الدفع</span>
+          <select
+            class="ui-select"
+            [value]="f.pay"
+            (change)="setFilter({ pay: $any($event.target).value })"
+          >
+            <option value="">الكل</option>
+            @for (p of paymentOptions(); track p) {
+              <option [value]="p">{{ paymentLabel(p) }}</option>
+            }
+          </select>
+        </label>
+        <label class="ui-field">
+          <span class="ui-field__label">التوصيل من</span>
+          <input
+            type="date"
+            class="ui-input"
+            [value]="f.from"
+            (change)="setFilter({ from: $any($event.target).value })"
+          />
+        </label>
+        <label class="ui-field">
+          <span class="ui-field__label">التوصيل حتى</span>
+          <input
+            type="date"
+            class="ui-input"
+            [value]="f.to"
+            (change)="setFilter({ to: $any($event.target).value })"
+          />
+        </label>
+        <label class="ui-field">
+          <span class="ui-field__label">الإجمالي من (ج.م)</span>
+          <input
+            type="number"
+            min="0"
+            class="ui-input ui-num"
+            [value]="f.min || ''"
+            (change)="setFilter({ min: numberOrZero($any($event.target).value) })"
+          />
+        </label>
+        <label class="ui-field">
+          <span class="ui-field__label">الإجمالي حتى (ج.م)</span>
+          <input
+            type="number"
+            min="0"
+            class="ui-input ui-num"
+            [value]="f.max || ''"
+            (change)="setFilter({ max: numberOrZero($any($event.target).value) })"
+          />
+        </label>
+      </div>
+    }
+  </div>
+
+  @if (chips().length) {
+    <div class="chips">
+      @for (c of chips(); track c.key) {
+        <span class="ui-chip">
+          {{ c.label }}
+          <button type="button" (click)="removeChip(c.key)" [attr.aria-label]="'إزالة ' + c.label">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </span>
+      }
+      <button type="button" class="ui-btn ui-btn--ghost ui-btn--sm" (click)="clearFilters()">
+        مسح الكل
+      </button>
+    </div>
+  }
+
+  <div class="ui-progress" [class.is-active]="orders.loading() && !!orders.value()"></div>
+
+  @if (orders.error(); as err) {
+    <app-error-state [message]="err" (retry)="orders.reload()" />
+  } @else if (!orders.value()) {
+    <div class="grid">
+      @for (i of 6 | range; track i) {
+        <div class="skeleton-card ui-card">
+          <div class="ui-row">
+            <span class="ui-skeleton" style="--w: 42px; --h: 42px; border-radius: 12px"></span>
+            <div class="ui-stack" style="--ui-stack-gap: 6px; flex: 1">
+              <span class="ui-skeleton" style="--w: 45%; --h: 14px"></span>
+              <span class="ui-skeleton" style="--w: 30%; --h: 10px"></span>
+            </div>
+          </div>
+          <span class="ui-skeleton" style="--w: 70%"></span>
+          <span class="ui-skeleton" style="--w: 50%"></span>
+          <span class="ui-skeleton" style="--h: 46px"></span>
+        </div>
+      }
+    </div>
+  } @else if (!filtered().length) {
+    @if (chips().length) {
+      <app-empty-state
+        icon="fa-filter-circle-xmark"
+        title="لا توجد طلبيات تطابق الفلاتر"
+        message="جرّب تخفيف الفلاتر أو امسحها."
+      >
+        <button type="button" class="ui-btn ui-btn--soft" (click)="clearFilters()">
+          مسح الفلاتر
+        </button>
+      </app-empty-state>
+    } @else {
+      <app-empty-state
+        [icon]="current().icon"
+        [title]="'لا توجد طلبيات «' + current().label + '»'"
+        message="عند وصول طلبيات جديدة ستظهر هنا."
+      />
+    }
+  } @else {
+    <div class="summary">
+      <span>
+        <strong class="ui-num">{{ filtered().length }}</strong> طلبية
+        @if (chips().length) {
+          من أصل <span class="ui-num">{{ orders.value()!.items.length }}</span>
+        }
+      </span>
+      <span class="summary__dot" aria-hidden="true"></span>
+      <span
+        >إجمالي القيمة <strong class="ui-num">{{ filteredTotal() | egp }}</strong></span
+      >
+      @if (orders.value()!.capped) {
+        <span class="ui-badge ui-badge--warning"
+          >يتم عرض أحدث {{ orders.value()!.items.length }} طلبية فقط</span
+        >
+      }
+    </div>
+
+    <div class="grid ui-stagger" [class.is-refreshing]="orders.loading()">
+      @for (order of visible(); track order.id) {
+        <app-order-card
+          [order]="order"
+          [busy]="busy()[order.id]"
+          [class.ui-leaving]="leaving().has(order.id)"
+          (action)="run(order.id, $event)"
+        />
+      }
+    </div>
+
+    <app-pagination
+      [currentPage]="page()"
+      [totalPages]="totalPages()"
+      [totalItems]="filtered().length"
+      [pageSize]="f.size"
+      [pageSizeOptions]="pageSizes"
+      (pageChange)="query.set({ page: $event })"
+      (pageSizeChange)="query.set({ size: $event, page: 1 })"
+    />
+  }
+</div>

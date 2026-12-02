@@ -1,0 +1,143 @@
+<div class="bar">
+  <div>
+    <h3 class="bar__title">الفروع ونطاقات التوصيل</h3>
+    <p class="bar__sub">العملاء يرون المحل فقط إذا كانوا داخل دائرة توصيل أحد الفروع.</p>
+  </div>
+  <button type="button" class="ui-btn ui-btn--primary" (click)="editing.set('new')">
+    <i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة فرع
+  </button>
+</div>
+
+@if (branches.error(); as err) {
+  <app-error-state [message]="err" (retry)="branches.reload()" />
+} @else if (branches.loading() && !branches.value()) {
+  <span class="ui-skeleton" style="--h: 280px; border-radius: 16px; margin-bottom: 16px"></span>
+  <div class="ui-grid" style="--ui-grid-min: 320px">
+    @for (i of 2 | range; track i) {
+      <span class="ui-skeleton" style="--h: 220px; border-radius: 16px"></span>
+    }
+  </div>
+} @else if (!branches.value()?.length) {
+  <app-empty-state
+    icon="fa-map-location-dot"
+    title="لا توجد فروع بعد"
+    message="أضف أول فرع وحدد موقعه على الخريطة ونطاق وأسعار التوصيل ليبدأ ظهور محلك للعملاء."
+  >
+    <button type="button" class="ui-btn ui-btn--primary" (click)="editing.set('new')">
+      <i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة أول فرع
+    </button>
+  </app-empty-state>
+} @else {
+  <div class="ui-grid ui-stagger" style="--ui-grid-min: 330px">
+    @for (b of branches.value(); track b.id) {
+      <article class="branch ui-card ui-card--hover" [class.is-off]="!b.isActive">
+        <header class="branch__head">
+          <span class="branch__icon"
+            ><i class="fa-solid fa-code-branch" aria-hidden="true"></i
+          ></span>
+          <div class="branch__title">
+            <h4>{{ b.name }}</h4>
+            <p>{{ b.address }}</p>
+          </div>
+          @if (!b.isActive) {
+            <span class="ui-badge">موقوف</span>
+          } @else if (b.isOpen) {
+            <span class="ui-badge ui-badge--success ui-badge--dot">مفتوح</span>
+          } @else {
+            <span class="ui-badge ui-badge--danger ui-badge--dot">مغلق مؤقتًا</span>
+          }
+        </header>
+
+        <dl class="facts">
+          <div>
+            <dt><i class="fa-solid fa-bullseye" aria-hidden="true"></i> النطاق</dt>
+            <dd class="ui-num">{{ b.deliveryRadiusKm }} كم</dd>
+          </div>
+          <div>
+            <dt><i class="fa-solid fa-stopwatch" aria-hidden="true"></i> التوصيل</dt>
+            <dd class="ui-num">{{ b.estimatedDeliveryMinutes }} د</dd>
+          </div>
+          <div>
+            <dt><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i> أقل طلب</dt>
+            <dd>{{ b.minimumOrderAmount | egp }}</dd>
+          </div>
+          <div>
+            <dt><i class="fa-solid fa-clock" aria-hidden="true"></i> المواعيد</dt>
+            <dd class="ui-num">{{ hours(b) }}</dd>
+          </div>
+        </dl>
+
+        <div class="fees">
+          <span>رسوم التوصيل:</span>
+          <strong>{{ b.baseDeliveryFee | egp }}</strong>
+          <span>+ {{ b.deliveryFeePerKm | egp }}/كم</span>
+          @if (b.freeDeliveryThreshold) {
+            <span class="ui-badge ui-badge--success"
+              >مجاني من {{ b.freeDeliveryThreshold | egp }}</span
+            >
+          }
+          <small class="fees__example">
+            مثال على بعد 3 كم: <strong>{{ feeAt(b, 3) | egp }}</strong>
+          </small>
+        </div>
+
+        @if (!b.isActive) {
+          <div class="inactive">
+            <i class="fa-solid fa-circle-pause" aria-hidden="true"></i>
+            <span>الفرع موقوف ولا يظهر للعملاء.</span>
+            <button
+              type="button"
+              class="ui-btn ui-btn--success ui-btn--sm"
+              [class.is-loading]="isBusy(b.id)"
+              (click)="setActive(b, true)"
+            >
+              <i class="fa-solid fa-power-off" aria-hidden="true"></i> تفعيل الفرع
+            </button>
+          </div>
+        }
+
+        <footer class="branch__foot">
+          <label class="ui-switch">
+            <input
+              type="checkbox"
+              [checked]="b.isOpen"
+              [disabled]="isBusy(b.id) || !b.isActive"
+              (change)="toggleOpen(b, $event)"
+            />
+            <span></span>
+            {{ b.isOpen ? 'يستقبل طلبات' : 'مغلق مؤقتًا' }}
+          </label>
+          <span class="ui-spacer"></span>
+          <button
+            type="button"
+            class="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon"
+            data-tip="تعديل"
+            (click)="editing.set(b)"
+            [attr.aria-label]="'تعديل ' + b.name"
+          >
+            <i class="fa-solid fa-pen" aria-hidden="true"></i>
+          </button>
+          <button
+            type="button"
+            class="ui-btn ui-btn--danger-soft ui-btn--sm ui-btn--icon"
+            [class.is-loading]="isBusy(b.id)"
+            (click)="remove(b)"
+            [attr.aria-label]="'حذف ' + b.name"
+            data-tip="حذف"
+          >
+            <i class="fa-solid fa-trash" aria-hidden="true"></i>
+          </button>
+        </footer>
+      </article>
+    }
+  </div>
+}
+
+@if (editing(); as current) {
+  <app-branch-form-dialog
+    [storeId]="storeId()"
+    [branch]="current === 'new' ? null : current"
+    (saved)="onSaved($event)"
+    (closed)="editing.set(null)"
+  />
+}

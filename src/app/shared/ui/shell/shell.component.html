@@ -1,0 +1,151 @@
+<div class="shell" [class.is-collapsed]="collapsed()" [class.is-drawer-open]="drawerOpen()">
+  <!-- ═════════ Sidebar ═════════ -->
+  <aside class="sidebar" aria-label="القائمة الرئيسية">
+    <div class="sidebar__brand">
+      <img src="/assets/img/logo.png" alt="" class="sidebar__logo" />
+      <div class="sidebar__brand-text">
+        <strong>{{ brandTitle() }}</strong>
+        @if (brandSubtitle()) {
+          <span>{{ brandSubtitle() }}</span>
+        }
+      </div>
+    </div>
+
+    <nav class="sidebar__nav">
+      @for (section of nav(); track $index) {
+        <div class="nav-section">
+          @if (section.title) {
+            <p class="nav-section__title">{{ section.title }}</p>
+          }
+          <ul class="nav-section__list">
+            @for (item of section.items; track item.path) {
+              @let count = item.badge?.() ?? 0;
+              <li>
+                <a
+                  class="nav-link"
+                  [routerLink]="item.path"
+                  routerLinkActive="is-active"
+                  [routerLinkActiveOptions]="{ exact: !!item.exact }"
+                  [attr.title]="collapsed() ? item.label : null"
+                >
+                  <span class="nav-link__icon"><i [class]="item.icon" aria-hidden="true"></i></span>
+                  <span class="nav-link__label">{{ item.label }}</span>
+                  @if (count > 0) {
+                    <span class="nav-link__badge ui-num" [attr.aria-label]="count + ' جديد'">
+                      {{ count > 99 ? '99+' : count }}
+                    </span>
+                  }
+                </a>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </nav>
+
+    <div class="sidebar__footer">
+      <ng-content select="[shell-sidebar-footer]" />
+    </div>
+  </aside>
+
+  <!-- Mobile drawer backdrop -->
+  @if (drawerOpen()) {
+    <button
+      type="button"
+      class="shell__scrim"
+      aria-label="إغلاق القائمة"
+      (click)="drawerOpen.set(false)"
+    ></button>
+  }
+
+  <!-- ═════════ Main column ═════════ -->
+  <div class="shell__main">
+    <header class="topbar">
+      <button
+        type="button"
+        class="topbar__toggle"
+        (click)="toggleSidebar()"
+        [attr.aria-label]="
+          isMobile() ? 'فتح القائمة' : collapsed() ? 'توسيع القائمة' : 'تصغير القائمة'
+        "
+        [attr.aria-expanded]="isMobile() ? drawerOpen() : !collapsed()"
+      >
+        <i class="fa-solid fa-bars-staggered" aria-hidden="true"></i>
+      </button>
+
+      <h1 class="topbar__title">{{ pageTitle() }}</h1>
+
+      <div class="topbar__actions">
+        <ng-content select="[shell-actions]" />
+
+        @if (user(); as u) {
+          <div class="user-menu">
+            <button
+              type="button"
+              class="user-menu__trigger"
+              (click)="toggleUserMenu($event)"
+              aria-haspopup="menu"
+              [attr.aria-expanded]="userMenuOpen()"
+            >
+              <span class="ui-avatar user-menu__avatar">{{ initials() }}</span>
+              <span class="user-menu__who">
+                <strong>{{ u.name }}</strong>
+                @if (u.subtitle) {
+                  <small>{{ u.subtitle }}</small>
+                }
+              </span>
+              <i
+                class="fa-solid fa-chevron-down user-menu__caret"
+                [class.is-open]="userMenuOpen()"
+                aria-hidden="true"
+              ></i>
+            </button>
+
+            @if (userMenuOpen()) {
+              <div class="user-menu__panel" role="menu">
+                <div class="user-menu__header">
+                  <span class="ui-avatar" style="--size: 44px">{{ initials() }}</span>
+                  <div>
+                    <strong>{{ u.name }}</strong>
+                    @if (u.subtitle) {
+                      <small>{{ u.subtitle }}</small>
+                    }
+                  </div>
+                </div>
+                @for (item of userMenu(); track item.id) {
+                  @if (item.separated) {
+                    <hr class="user-menu__sep" />
+                  }
+                  @if (item.path) {
+                    <a
+                      class="user-menu__item"
+                      role="menuitem"
+                      [routerLink]="item.path"
+                      (click)="selectMenuItem(item)"
+                    >
+                      <i [class]="item.icon" aria-hidden="true"></i>{{ item.label }}
+                    </a>
+                  } @else {
+                    <button
+                      type="button"
+                      class="user-menu__item"
+                      role="menuitem"
+                      [class.is-danger]="item.danger"
+                      (click)="selectMenuItem(item)"
+                    >
+                      <i [class]="item.icon" aria-hidden="true"></i>{{ item.label }}
+                    </button>
+                  }
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </header>
+
+    <main class="shell__content" id="main-content">
+      <ng-content />
+    </main>
+  </div>
+</div>

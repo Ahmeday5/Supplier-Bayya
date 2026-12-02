@@ -1,0 +1,312 @@
+<app-modal
+  [title]="branch() ? 'تعديل الفرع' : 'إضافة فرع جديد'"
+  size="xl"
+  [dismissible]="!saving()"
+  (closed)="closed.emit()"
+>
+  <form id="branch-form" class="layout" [formGroup]="form" (ngSubmit)="save()">
+    <!-- ══ Column 1: info + location ══ -->
+    <div class="ui-stack">
+      <section class="block">
+        <h3 class="ui-form-section__title">
+          <i class="fa-solid fa-store" aria-hidden="true"></i> بيانات الفرع
+        </h3>
+        <div class="ui-form-grid">
+          <div class="ui-field">
+            <label class="ui-field__label" for="b-name">اسم الفرع <span class="req">*</span></label>
+            <input
+              id="b-name"
+              class="ui-input"
+              formControlName="name"
+              placeholder="مثال: فرع المعادي"
+            />
+            @if (errorOf(form.controls.name); as e) {
+              <span class="ui-field__error">{{ e }}</span>
+            }
+          </div>
+          <div class="ui-field">
+            <label class="ui-field__label" for="b-phone">هاتف الفرع</label>
+            <input
+              id="b-phone"
+              class="ui-input ui-num"
+              formControlName="phoneNumber"
+              inputmode="tel"
+            />
+            @if (errorOf(form.controls.phoneNumber); as e) {
+              <span class="ui-field__error">{{ e }}</span>
+            }
+          </div>
+          <div class="ui-field span-all">
+            <label class="ui-field__label" for="b-address"
+              >العنوان بالتفصيل <span class="req">*</span></label
+            >
+            <input
+              id="b-address"
+              class="ui-input"
+              formControlName="address"
+              placeholder="الشارع، المنطقة، علامة مميزة"
+            />
+            @if (errorOf(form.controls.address); as e) {
+              <span class="ui-field__error">{{ e }}</span>
+            }
+          </div>
+        </div>
+      </section>
+
+      <section class="block">
+        <h3 class="ui-form-section__title">
+          <i class="fa-solid fa-location-dot" aria-hidden="true"></i> موقع الفرع
+          <span class="req">*</span>
+        </h3>
+        <app-location-input
+          [lat]="form.controls.latitude.value"
+          [lng]="form.controls.longitude.value"
+          (locationChange)="setLocation($event)"
+        />
+        @if (form.errors?.['location'] && form.touched) {
+          <span class="ui-field__error">{{ form.errors?.['location'] }}</span>
+        }
+      </section>
+
+      <section class="block">
+        <h3 class="ui-form-section__title">
+          <i class="fa-solid fa-clock" aria-hidden="true"></i> مواعيد العمل
+        </h3>
+        <label class="ui-switch">
+          <input type="checkbox" formControlName="is24h" /><span></span>
+          مفتوح 24 ساعة
+        </label>
+        @if (!is24h()) {
+          <div class="ui-form-grid hours" style="--ui-form-min: 140px">
+            <div class="ui-field">
+              <label class="ui-field__label" for="b-open">يفتح</label>
+              <input
+                id="b-open"
+                type="time"
+                class="ui-input ui-num"
+                formControlName="openingTime"
+              />
+            </div>
+            <div class="ui-field">
+              <label class="ui-field__label" for="b-close">يغلق</label>
+              <input
+                id="b-close"
+                type="time"
+                class="ui-input ui-num"
+                formControlName="closingTime"
+              />
+            </div>
+          </div>
+          <p class="ui-field__hint">يمكن أن يكون الإغلاق بعد منتصف الليل (مثال: 6 م ← 2 ص).</p>
+        }
+        @if (form.errors?.['hours'] && form.touched) {
+          <span class="ui-field__error">{{ form.errors?.['hours'] }}</span>
+        }
+      </section>
+    </div>
+
+    <!-- ══ Column 2: delivery & pricing + status ══ -->
+    <div class="ui-stack">
+      <section class="block">
+        <h3 class="ui-form-section__title">
+          <i class="fa-solid fa-motorcycle" aria-hidden="true"></i> التوصيل
+        </h3>
+        <div class="ui-form-grid" style="--ui-form-min: 150px">
+          <div class="ui-field">
+            <label class="ui-field__label" for="b-radius"
+              >نطاق التوصيل <span class="req">*</span></label
+            >
+            <div class="ui-input-group">
+              <input
+                id="b-radius"
+                type="number"
+                step="0.5"
+                min="0.5"
+                max="50"
+                class="ui-input ui-num"
+                formControlName="deliveryRadiusKm"
+              />
+              <span class="ui-input-group__addon">كم</span>
+            </div>
+            @if (errorOf(form.controls.deliveryRadiusKm); as e) {
+              <span class="ui-field__error">{{ e }}</span>
+            } @else {
+              <span class="ui-field__hint">العملاء داخل هذه المسافة فقط يرون المحل</span>
+            }
+          </div>
+          <div class="ui-field">
+            <label class="ui-field__label" for="b-eta"
+              >وقت التوصيل المتوقع <span class="req">*</span></label
+            >
+            <div class="ui-input-group">
+              <input
+                id="b-eta"
+                type="number"
+                min="5"
+                max="300"
+                class="ui-input ui-num"
+                formControlName="estimatedDeliveryMinutes"
+              />
+              <span class="ui-input-group__addon">دقيقة</span>
+            </div>
+            @if (errorOf(form.controls.estimatedDeliveryMinutes); as e) {
+              <span class="ui-field__error">{{ e }}</span>
+            }
+          </div>
+          <div class="ui-field span-all">
+            <label class="ui-field__label" for="b-min"
+              >الحد الأدنى للطلب <span class="req">*</span></label
+            >
+            <div class="ui-input-group">
+              <input
+                id="b-min"
+                type="number"
+                step="1"
+                min="0"
+                class="ui-input ui-num"
+                formControlName="minimumOrderAmount"
+              />
+              <span class="ui-input-group__addon">ج.م</span>
+            </div>
+            @if (errorOf(form.controls.minimumOrderAmount); as e) {
+              <span class="ui-field__error">{{ e }}</span>
+            }
+          </div>
+        </div>
+      </section>
+
+      <section class="block">
+        <h3 class="ui-form-section__title">
+          <i class="fa-solid fa-coins" aria-hidden="true"></i> رسوم التوصيل
+        </h3>
+        <div class="ui-form-grid" style="--ui-form-min: 150px">
+          <div class="ui-field">
+            <label class="ui-field__label" for="b-base"
+              >رسوم ثابتة <span class="req">*</span></label
+            >
+            <div class="ui-input-group">
+              <input
+                id="b-base"
+                type="number"
+                step="0.5"
+                min="0"
+                class="ui-input ui-num"
+                formControlName="baseDeliveryFee"
+              />
+              <span class="ui-input-group__addon">ج.م</span>
+            </div>
+            @if (errorOf(form.controls.baseDeliveryFee); as e) {
+              <span class="ui-field__error">{{ e }}</span>
+            }
+          </div>
+          <div class="ui-field">
+            <label class="ui-field__label" for="b-perkm"
+              >+ لكل كيلومتر <span class="req">*</span></label
+            >
+            <div class="ui-input-group">
+              <input
+                id="b-perkm"
+                type="number"
+                step="0.5"
+                min="0"
+                class="ui-input ui-num"
+                formControlName="deliveryFeePerKm"
+              />
+              <span class="ui-input-group__addon">ج.م</span>
+            </div>
+            @if (errorOf(form.controls.deliveryFeePerKm); as e) {
+              <span class="ui-field__error">{{ e }}</span>
+            }
+          </div>
+        </div>
+
+        <!-- Free delivery (optional) -->
+        <div class="free" [class.is-on]="hasFreeDelivery()">
+          <label class="ui-switch">
+            <input type="checkbox" formControlName="hasFreeDelivery" /><span></span>
+            <span>
+              <strong>توصيل مجاني للطلبات الكبيرة</strong>
+              <small>شجّع العملاء على زيادة قيمة الطلب</small>
+            </span>
+          </label>
+          @if (hasFreeDelivery()) {
+            <div class="ui-field free__field">
+              <label class="ui-field__label" for="b-free">مجاني عندما يصل الطلب إلى</label>
+              <div class="ui-input-group">
+                <input
+                  id="b-free"
+                  type="number"
+                  step="1"
+                  min="1"
+                  class="ui-input ui-num"
+                  formControlName="freeDeliveryThreshold"
+                />
+                <span class="ui-input-group__addon">ج.م</span>
+              </div>
+              @if (form.errors?.['freeDelivery'] && form.touched) {
+                <span class="ui-field__error">{{ form.errors?.['freeDelivery'] }}</span>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- What customers will pay -->
+        <div class="preview" aria-live="polite">
+          <p class="preview__title">ما سيدفعه العميل للتوصيل</p>
+          <ul class="preview__list">
+            @for (p of feePreview(); track p.km) {
+              <li [class.is-out]="p.outOfRange">
+                <span
+                  >على بعد <b class="ui-num">{{ p.km }}</b> كم</span
+                >
+                <strong class="ui-num">
+                  {{ p.outOfRange ? 'خارج النطاق' : p.fee === 0 ? 'مجاني' : (p.fee | egp) }}
+                </strong>
+              </li>
+            }
+          </ul>
+          @if (freeThreshold()) {
+            <p class="preview__note">
+              <i class="fa-solid fa-gift" aria-hidden="true"></i>
+              ومجاني تمامًا للطلبات من <b class="ui-num">{{ freeThreshold() | egp }}</b> فأكثر.
+            </p>
+          }
+        </div>
+      </section>
+
+      <section class="block status">
+        <label class="ui-switch">
+          <input type="checkbox" formControlName="isActive" /><span></span>
+          <span><strong>الفرع مفعّل</strong><small>الفرع الموقوف لا يظهر للعملاء</small></span>
+        </label>
+        <label class="ui-switch">
+          <input type="checkbox" formControlName="isOpen" /><span></span>
+          <span
+            ><strong>يستقبل طلبات الآن</strong
+            ><small>أغلقه مؤقتًا وقت الزحام أو الإجازة</small></span
+          >
+        </label>
+      </section>
+    </div>
+  </form>
+
+  <div modal-footer class="ui-row">
+    <button
+      type="button"
+      class="ui-btn ui-btn--ghost"
+      [disabled]="saving()"
+      (click)="closed.emit()"
+    >
+      إلغاء
+    </button>
+    <button
+      type="submit"
+      form="branch-form"
+      class="ui-btn ui-btn--primary"
+      [class.is-loading]="saving()"
+    >
+      <i class="fa-solid fa-check" aria-hidden="true"></i>
+      {{ branch() ? 'حفظ التعديلات' : 'إضافة الفرع' }}
+    </button>
+  </div>
+</app-modal>

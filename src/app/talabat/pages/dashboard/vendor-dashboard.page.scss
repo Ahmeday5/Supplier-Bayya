@@ -1,0 +1,229 @@
+.kpis {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+
+  &__note {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: var(--sp-3) 0 var(--sp-6);
+    font-size: var(--fs-xs);
+    color: var(--c-faint);
+  }
+}
+
+// The prominent "pending orders" tile
+.kpi-hot {
+  grid-column: span 2;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+  overflow: hidden;
+  text-decoration: none;
+  color: #fff;
+  background: linear-gradient(135deg, var(--c-ink-800), var(--c-primary-800));
+  border: 0;
+
+  &::after {
+    content: '';
+    position: absolute;
+    width: 220px;
+    height: 220px;
+    left: -60px;
+    top: -90px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(147, 180, 251, 0.35), transparent 70%);
+  }
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.12);
+    font-size: 1.4rem;
+  }
+
+  &.is-hot &__icon {
+    background: var(--c-danger);
+    animation: ui-pulse-ring 1.8s infinite;
+  }
+
+  &__body {
+    flex: 1;
+
+    p {
+      margin: 0;
+      color: #c8d2e6;
+      font-size: var(--fs-sm);
+    }
+
+    strong {
+      display: block;
+      font-size: 2.25rem;
+      line-height: 1.1;
+    }
+  }
+
+  &__cta {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: var(--r-full);
+    background: rgba(255, 255, 255, 0.12);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    transition:
+      background var(--t-fast),
+      gap var(--t-base) var(--ease-out);
+  }
+
+  &:hover &__cta {
+    background: rgba(255, 255, 255, 0.22);
+    gap: 14px;
+  }
+
+  @media (max-width: 576px) {
+    grid-column: auto;
+
+    &__cta {
+      display: none;
+    }
+  }
+}
+
+.grid-2 {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: 1.4fr 1fr;
+
+  @media (max-width: 1100px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.order-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--c-border);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color var(--t-fast),
+    background var(--t-fast),
+    transform var(--t-base) var(--ease-out);
+
+  &:hover {
+    border-color: var(--c-primary-200);
+    background: var(--c-primary-50);
+    transform: translateX(-3px);
+  }
+
+  &__id {
+    padding: 4px 8px;
+    border-radius: var(--r-sm);
+    background: var(--c-danger-soft);
+    color: var(--c-danger);
+    font-weight: 700;
+    font-size: var(--fs-xs);
+  }
+
+  &__main {
+    flex: 1;
+    min-width: 0;
+
+    strong,
+    small {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    small {
+      color: var(--c-muted);
+      font-size: var(--fs-xs);
+    }
+  }
+
+  &__go {
+    color: var(--c-faint);
+    font-size: 0.75rem;
+  }
+}
+
+.calm {
+  padding: var(--sp-8) var(--sp-4);
+  text-align: center;
+  color: var(--c-muted);
+
+  i {
+    font-size: 2rem;
+    color: var(--c-primary-300);
+  }
+
+  p {
+    margin: var(--sp-3) 0 0;
+    font-size: var(--fs-sm);
+  }
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    padding: 12px;
+    border-radius: var(--r-md);
+    background: var(--c-surface-2);
+    color: inherit;
+    text-decoration: none;
+    transition: background var(--t-fast);
+
+    &:hover {
+      background: var(--c-primary-50);
+    }
+
+    strong {
+      font-size: var(--fs-lg);
+    }
+  }
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--c-surface);
+    color: var(--c-primary-600);
+    box-shadow: var(--sh-xs);
+  }
+
+  &__label {
+    flex: 1;
+    color: var(--c-text-2);
+    font-weight: 500;
+  }
+}

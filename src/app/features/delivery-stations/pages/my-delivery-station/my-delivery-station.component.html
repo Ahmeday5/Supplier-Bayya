@@ -1,0 +1,147 @@
+<div class="ui-page">
+  <app-page-hero
+    icon="fa-location-dot"
+    title="مناطق التوصيل"
+    subtitle="المناطق التي توصّل لها، وأقل قيمة طلب تقبلها في كل منطقة."
+  >
+    <a hero-actions routerLink="/delivery-stations/all" class="ui-btn ui-btn--primary">
+      <i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة مناطق
+    </a>
+  </app-page-hero>
+
+  @if (summary(); as s) {
+    <section class="stats ui-stagger">
+      <app-stat-card label="عدد المناطق" icon="fa-map-location-dot" tone="dark" [value]="s.count" />
+      <app-stat-card
+        label="أقل حد أدنى"
+        icon="fa-arrow-down-short-wide"
+        tone="green"
+        format="money"
+        [value]="s.min"
+      />
+      <app-stat-card
+        label="أعلى حد أدنى"
+        icon="fa-arrow-up-wide-short"
+        tone="orange"
+        format="money"
+        [value]="s.max"
+      />
+      <app-stat-card
+        label="المتوسط"
+        icon="fa-scale-balanced"
+        tone="blue"
+        format="money"
+        [value]="s.avg"
+      />
+    </section>
+  }
+
+  @if (stations.error(); as err) {
+    <app-error-state [message]="err" (retry)="stations.reload()" />
+  } @else if (stations.loading() && !stations.value()) {
+    <div class="ui-card list">
+      @for (i of 6 | range; track i) {
+        <div class="zone">
+          <span class="ui-skeleton" style="--w: 40%"></span
+          ><span class="ui-skeleton" style="--w: 20%"></span>
+        </div>
+      }
+    </div>
+  } @else if (!all().length) {
+    <app-empty-state
+      icon="fa-map-location-dot"
+      title="لم تضف أي منطقة توصيل بعد"
+      message="أضف المناطق التي تغطيها ليبدأ العملاء فيها بالطلب منك."
+    >
+      <a routerLink="/delivery-stations/all" class="ui-btn ui-btn--primary">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة مناطق
+      </a>
+    </app-empty-state>
+  } @else {
+    <div class="ui-card list">
+      <div class="list__head">
+        <app-search-input
+          class="list__search"
+          placeholder="ابحث عن منطقة…"
+          [value]="query.value().q"
+          [debounce]="150"
+          (search)="query.set({ q: $event })"
+        />
+        <span class="ui-muted ui-num">{{ filtered().length }} منطقة</span>
+      </div>
+
+      @for (s of filtered(); track s.id) {
+        @let editing = editingId() === s.id;
+        <div class="zone" [class.is-editing]="editing" [class.ui-leaving]="leaving().has(s.id)">
+          <span class="zone__icon"
+            ><i class="fa-solid fa-location-dot" aria-hidden="true"></i
+          ></span>
+          <div class="zone__name">
+            <strong>{{ s.deliveryStationName }}</strong>
+            @if (!editing) {
+              <small
+                >الحد الأدنى للطلب: <b class="ui-num">{{ s.minimumOrderPrice | egp }}</b></small
+              >
+            }
+          </div>
+
+          @if (editing) {
+            <form class="zone__edit" (ngSubmit)="save(s)" (keydown.escape)="cancelEdit()">
+              <div class="ui-field">
+                <label class="visually-hidden" [for]="'zone-' + s.id">الحد الأدنى للطلب</label>
+                <div class="ui-input-group">
+                  <input
+                    [id]="'zone-' + s.id"
+                    type="number"
+                    min="1"
+                    step="1"
+                    class="ui-input ui-num"
+                    [formControl]="editControl"
+                  />
+                  <span class="ui-input-group__addon">ج.م</span>
+                </div>
+                @if (errorOf(editControl); as e) {
+                  <span class="ui-field__error">{{ e }}</span>
+                }
+              </div>
+              <button
+                type="submit"
+                class="ui-btn ui-btn--primary ui-btn--sm"
+                [class.is-loading]="savingId() === s.id"
+              >
+                <i class="fa-solid fa-check" aria-hidden="true"></i> حفظ
+              </button>
+              <button type="button" class="ui-btn ui-btn--ghost ui-btn--sm" (click)="cancelEdit()">
+                إلغاء
+              </button>
+            </form>
+          } @else {
+            <div class="zone__actions">
+              <button
+                type="button"
+                class="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon"
+                data-tip="تعديل"
+                (click)="startEdit(s)"
+                [attr.aria-label]="'تعديل ' + s.deliveryStationName"
+              >
+                <i class="fa-solid fa-pen" aria-hidden="true"></i>
+              </button>
+              <button
+                type="button"
+                class="ui-btn ui-btn--danger-soft ui-btn--sm ui-btn--icon"
+                [class.is-loading]="deletingId() === s.id"
+                (click)="remove(s)"
+                [attr.aria-label]="'إزالة ' + s.deliveryStationName"
+                data-tip="حذف"
+              >
+                <i class="fa-solid fa-trash" aria-hidden="true"></i>
+              </button>
+            </div>
+          }
+        </div>
+      } @empty {
+        <p class="no-match">لا توجد منطقة باسم «{{ query.value().q }}»</p>
+      }
+    </div>
+  }
+</div>
