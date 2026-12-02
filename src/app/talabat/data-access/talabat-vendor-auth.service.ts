@@ -1,6 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable, switchMap } from 'rxjs';
+import { Observable, switchMap, tap } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { ToastService } from '../../shared/ui/toast/toast.service';
 import { generateOtpCode, OTP_SENDER } from '../core/otp-sender';
 import { publicContext, TALABAT_API, unwrap, vendorContext } from '../core/talabat-http';
 import {
@@ -17,21 +19,26 @@ export class TalabatVendorAuthService {
   private readonly http = inject(HttpClient);
   private readonly api = inject(TALABAT_API);
   private readonly otpSender = inject(OTP_SENDER);
+  private readonly toast = inject(ToastService);
 
   /** Generates a code, delivers it to the phone, then registers it with the server. */
   sendOtp(phoneNumber: string): Observable<MessageResponse> {
     const otpCode = generateOtpCode();
-    return this.otpSender
-      .send(phoneNumber, otpCode)
-      .pipe(
-        switchMap(() =>
-          this.http.post<MessageResponse>(
-            `${this.api}/Otp/save`,
-            { phoneNumber, otpCode },
-            { context: publicContext() },
-          ),
+    return this.otpSender.send(phoneNumber, otpCode).pipe(
+      switchMap(() =>
+        this.http.post<MessageResponse>(
+          `${this.api}/Otp/save`,
+          { phoneNumber, otpCode },
+          { context: publicContext() },
         ),
-      );
+      ),
+      // Debug mode (see environment.otpDebug): show exactly what the server answered.
+      tap((res) => {
+        if (environment.otpDebug) {
+          this.toast.info(`ردّ السيرفر على Otp/save: ${describeResponse(res)}`, 20000);
+        }
+      }),
+    );
   }
 
   /** 400 = invalid or expired code. */
@@ -87,4 +94,11 @@ export class TalabatVendorAuthService {
       { context: vendorContext() },
     );
   }
+}
+
+/** Short readable form of an API response for the debug toast. */
+function describeResponse(res: unknown): string {
+  if (res === null || res === undefined || res === '') return '(بدون محتوى)';
+  const text = typeof res === 'string' ? res : JSON.stringify(res);
+  return text.length > 300 ? text.slice(0, 300) + '…' : text;
 }

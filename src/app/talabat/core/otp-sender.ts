@@ -16,12 +16,12 @@ export interface OtpSender {
   send(phoneNumber: string, code: string): Observable<void>;
 }
 
-/** Local testing: shows the code on screen. Never enabled in production builds. */
+/** Shows the code on screen while no SMS provider is wired (environment.otpDebug). */
 class DebugOtpSender implements OtpSender {
   constructor(private readonly toast: ToastService) {}
 
   send(_phone: string, code: string): Observable<void> {
-    this.toast.info(`(وضع التطوير) كود التحقق: ${code}`, 15000);
+    this.toast.info(`(وضع الاختبار) كود التحقق: ${code}`, 15000);
     return of(undefined);
   }
 }
