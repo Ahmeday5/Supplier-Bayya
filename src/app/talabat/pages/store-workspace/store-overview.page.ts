@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { STORE_TYPES } from '../../models/enums';
+import { SubCategoryChipsComponent } from '../../shared/badges';
 import { StoreContext } from './store-context';
 
 interface Step {
@@ -15,7 +15,7 @@ interface Step {
 @Component({
   selector: 'app-store-overview',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, SubCategoryChipsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (ctx.store(); as store) {
@@ -73,8 +73,16 @@ interface Step {
           </div>
           <div class="ui-card__body">
             <dl class="ui-dl">
-              <dt>النوع</dt>
-              <dd>{{ typeLabel() }}</dd>
+              <dt>القسم</dt>
+              <dd>{{ ctx.mainCategory()?.nameAr ?? store.mainCategoryName ?? '—' }}</dd>
+              <dt>الأقسام الفرعية</dt>
+              <dd>
+                @if (store.subCategories.length) {
+                  <app-sub-category-chips [items]="store.subCategories" />
+                } @else {
+                  <span class="ui-muted">لا يوجد</span>
+                }
+              </dd>
               <dt>الحالة</dt>
               <dd>{{ store.isActive ? 'مفتوح' : 'مغلق' }}</dd>
               <dt>الموافقة</dt>
@@ -171,11 +179,6 @@ interface Step {
 })
 export class StoreOverviewPage {
   protected readonly ctx = inject(StoreContext);
-
-  protected readonly typeLabel = computed(() => {
-    const type = this.ctx.storeType();
-    return type ? STORE_TYPES[type].label : '';
-  });
 
   protected readonly steps = computed<Step[]>(() => {
     const s = this.ctx.store();

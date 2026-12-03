@@ -8,12 +8,37 @@ import {
   unwrapRequired,
   vendorContext,
 } from '../core/talabat-http';
-import { ApiEnvelope, MessageResponse, StoreDto, StoreFormValue } from '../models/talabat.models';
+import {
+  ApiEnvelope,
+  bySortOrder,
+  MainCategoryDto,
+  MessageResponse,
+  StoreDetailsDto,
+  StoreDto,
+  StoreFormValue,
+} from '../models/talabat.models';
 
 @Injectable({ providedIn: 'root' })
 export class TalabatStoresService {
   private readonly http = inject(HttpClient);
-  private readonly base = `${inject(TALABAT_API)}/TalabatVendor/stores`;
+  private readonly vendor = `${inject(TALABAT_API)}/TalabatVendor`;
+  private readonly base = `${this.vendor}/stores`;
+
+  /** Active main categories, each with its active sub categories (store form). */
+  mainCategories(): Observable<MainCategoryDto[]> {
+    return this.http
+      .get<ApiEnvelope<MainCategoryDto[]>>(`${this.vendor}/mainCategories`, {
+        context: vendorContext(),
+      })
+      .pipe(
+        unwrap(),
+        map((list) =>
+          (list ?? [])
+            .map((c) => ({ ...c, subCategories: [...(c.subCategories ?? [])].sort(bySortOrder) }))
+            .sort(bySortOrder),
+        ),
+      );
+  }
 
   list(): Observable<StoreDto[]> {
     return this.http
@@ -21,15 +46,17 @@ export class TalabatStoresService {
       .pipe(unwrap());
   }
 
-  get(storeId: number): Observable<StoreDto> {
+  /** The store and its main category (whose flags drive the product form). */
+  get(storeId: number): Observable<StoreDetailsDto> {
     return this.http
-      .get<ApiEnvelope<StoreDto>>(`${this.base}/${storeId}`, { context: vendorContext() })
+      .get<ApiEnvelope<StoreDetailsDto>>(`${this.base}/${storeId}`, { context: vendorContext() })
       .pipe(unwrap());
   }
 
   create(value: StoreFormValue): Observable<StoreDto> {
     const body = toFormData({
-      StoreType: value.storeType,
+      MainCategoryId: value.mainCategoryId,
+      SubCategoryIds: value.subCategoryIds,
       Name: value.name,
       Description: value.description,
       Logo: value.logo,
@@ -40,10 +67,14 @@ export class TalabatStoresService {
       .pipe(unwrapRequired());
   }
 
-  /** StoreType can't change; omitted images keep the current ones. */
+  /**
+   * The main category can't change, so it isn't sent. SubCategoryIds is a full
+   * replace (none sent = cleared); omitted images keep the current ones.
+   */
   update(storeId: number, value: StoreFormValue): Observable<StoreDto> {
     const body = toFormData({
       Name: value.name,
+      SubCategoryIds: value.subCategoryIds,
       Description: value.description,
       Logo: value.logo,
       Cover: value.cover,

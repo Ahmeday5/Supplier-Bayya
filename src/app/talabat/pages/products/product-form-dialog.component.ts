@@ -27,10 +27,9 @@ import {
   ProductFormValue,
   TalabatProductsService,
 } from '../../data-access/talabat-products.service';
-import { StoreType } from '../../models/enums';
-import { AnyProduct } from '../../models/talabat.models';
+import { MainCategoryDto, ProductDto } from '../../models/talabat.models';
 import { ImagePickerComponent } from '../../shared/image-picker.component';
-import { EXTRA_FIELDS, ExtraField } from './product-fields';
+import { ExtraField, productSections } from './product-fields';
 
 /** "Before discount" price must be higher than the current price. */
 function offerValidator(group: AbstractControl): ValidationErrors | null {
@@ -42,9 +41,15 @@ function offerValidator(group: AbstractControl): ValidationErrors | null {
 
 type ExtraValue = string | number | boolean | null;
 
+function emptyOf(field: ExtraField): ExtraValue {
+  if (field.kind === 'bool') return false;
+  return field.kind === 'text' ? '' : null;
+}
+
 /**
- * One product form for every store type: shared fields + the type's own section
- * (see EXTRA_FIELDS). Create when `product` is null, edit otherwise.
+ * One product form for every store: common fields + the sections enabled by the
+ * store's main category flags (see productSections). Create when `product` is
+ * null, edit otherwise.
  */
 @Component({
   selector: 'app-product-form-dialog',
@@ -60,16 +65,18 @@ export class ProductFormDialogComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly storeId = input.required<number>();
-  readonly storeType = input.required<StoreType>();
-  readonly product = input<AnyProduct | null>(null);
+  /** The store's main category: its flags decide the sections shown. */
+  readonly mainCategory = input.required<MainCategoryDto>();
+  readonly product = input<ProductDto | null>(null);
   /** Existing categories → autocomplete suggestions. */
   readonly categories = input<string[]>([]);
-  readonly saved = output<AnyProduct>();
+  readonly saved = output<ProductDto>();
   readonly closed = output<void>();
 
   protected readonly errorOf = errorOf;
   protected readonly saving = signal(false);
-  protected readonly section = computed(() => EXTRA_FIELDS[this.storeType()]);
+  protected readonly sections = computed(() => productSections(this.mainCategory()));
+  private readonly fields = computed(() => this.sections().flatMap((s) => s.fields));
   protected image: File | null = null;
 
   protected readonly form = inject(NonNullableFormBuilder).group(
@@ -83,7 +90,7 @@ export class ProductFormDialogComponent implements OnInit {
     },
     { validators: offerValidator },
   );
-  /** Built per store type in ngOnInit. */
+  /** Built from the enabled sections in ngOnInit. */
   protected extra = new FormGroup<Record<string, FormControl<ExtraValue>>>({});
 
   private readonly value = toSignal(
@@ -116,12 +123,13 @@ export class ProductFormDialogComponent implements OnInit {
   ngOnInit(): void {
     const product = this.product();
     const controls: Record<string, FormControl<ExtraValue>> = {};
-    for (const field of this.section().fields) {
-      const current = product?.[field.key as keyof AnyProduct] as ExtraValue | undefined;
-      controls[field.key] = new FormControl<ExtraValue>(
-        current ?? field.default,
-        field.validators ?? [],
-      );
+    for (const field of this.fields()) {
+      // In edit mode the saved value wins, even when empty: a product saved before
+      // stock tracking was turned on has no stock yet, so the owner must enter it.
+      const initial = product
+        ? ((product[field.key as keyof ProductDto] as ExtraValue | undefined) ?? emptyOf(field))
+        : field.default;
+      controls[field.key] = new FormControl<ExtraValue>(initial, field.validators ?? []);
     }
     this.extra = new FormGroup(controls);
 
@@ -149,7 +157,7 @@ export class ProductFormDialogComponent implements OnInit {
     }
     const v = this.form.getRawValue();
     const extra: ProductFormValue['extra'] = {};
-    for (const field of this.section().fields) {
+    for (const field of this.fields()) {
       const raw = this.extra.controls[field.key].value;
       extra[field.api] = field.kind === 'text' ? String(raw ?? '').trim() : raw;
     }
@@ -168,8 +176,8 @@ export class ProductFormDialogComponent implements OnInit {
 
     const product = this.product();
     const request = product
-      ? this.api.update(product.id, this.storeType(), value)
-      : this.api.create(this.storeId(), this.storeType(), value);
+      ? this.api.update(product.id, value)
+      : this.api.create(this.storeId(), value);
 
     this.saving.set(true);
     request

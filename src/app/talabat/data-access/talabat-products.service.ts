@@ -9,25 +9,18 @@ import {
   unwrapRequired,
   vendorContext,
 } from '../core/talabat-http';
-import { StoreType } from '../models/enums';
 import {
-  AnyProduct,
   ApiEnvelope,
   MessageResponse,
   Page,
+  ProductDto,
   ProductFilters,
 } from '../models/talabat.models';
 
-/** Each store type has its own product table and endpoints. */
-const SEGMENT: Record<StoreType, string> = {
-  Restaurant: 'restaurant-products',
-  Supermarket: 'supermarket-products',
-  Pharmacy: 'pharmacy-products',
-};
-
 /**
- * Form values of a product. `extra` holds the type-specific fields with their
- * API (PascalCase) names, e.g. { PreparationTimeMinutes: 15, IsSpicy: true }.
+ * Form values of a product. `extra` holds the fields of the sections enabled by
+ * the store's main category, with their API (PascalCase) names,
+ * e.g. { PreparationTimeMinutes: 15, IsSpicy: true }.
  */
 export interface ProductFormValue {
   name: string;
@@ -40,48 +33,51 @@ export interface ProductFormValue {
   extra: Record<string, string | number | boolean | null>;
 }
 
+/** One product API for every store (whatever its main category). */
 @Injectable({ providedIn: 'root' })
 export class TalabatProductsService {
   private readonly http = inject(HttpClient);
   private readonly base = `${inject(TALABAT_API)}/TalabatVendor`;
 
-  list(storeId: number, filters: ProductFilters): Observable<Page<AnyProduct>> {
+  list(storeId: number, filters: ProductFilters): Observable<Page<ProductDto>> {
     return this.http
-      .get<ApiEnvelope<Page<AnyProduct>>>(`${this.base}/stores/${storeId}/products`, {
+      .get<ApiEnvelope<Page<ProductDto>>>(`${this.base}/stores/${storeId}/products`, {
         params: toHttpParams({ ...filters }),
         context: vendorContext(),
       })
       .pipe(unwrap());
   }
 
-  create(storeId: number, type: StoreType, value: ProductFormValue): Observable<AnyProduct> {
+  create(storeId: number, value: ProductFormValue): Observable<ProductDto> {
     return this.http
-      .post<ApiEnvelope<AnyProduct>>(
-        `${this.base}/stores/${storeId}/${SEGMENT[type]}`,
+      .post<ApiEnvelope<ProductDto>>(
+        `${this.base}/stores/${storeId}/products`,
         this.toBody(value),
-        { context: vendorContext() },
+        {
+          context: vendorContext(),
+        },
       )
       .pipe(unwrapRequired());
   }
 
-  /** Omitting the image keeps the current one. */
-  update(id: number, type: StoreType, value: ProductFormValue): Observable<AnyProduct> {
+  /** Full replace; omitting the image keeps the current one. */
+  update(id: number, value: ProductFormValue): Observable<ProductDto> {
     return this.http
-      .put<ApiEnvelope<AnyProduct>>(`${this.base}/${SEGMENT[type]}/${id}`, this.toBody(value), {
+      .put<ApiEnvelope<ProductDto>>(`${this.base}/products/${id}`, this.toBody(value), {
         context: vendorContext(),
       })
       .pipe(unwrap());
   }
 
-  delete(id: number, type: StoreType): Observable<MessageResponse> {
-    return this.http.delete<MessageResponse>(`${this.base}/${SEGMENT[type]}/${id}`, {
+  delete(id: number): Observable<MessageResponse> {
+    return this.http.delete<MessageResponse>(`${this.base}/products/${id}`, {
       context: vendorContext(),
     });
   }
 
-  setAvailability(id: number, type: StoreType, isAvailable: boolean): Observable<MessageResponse> {
+  setAvailability(id: number, isAvailable: boolean): Observable<MessageResponse> {
     return this.http.patch<MessageResponse>(
-      `${this.base}/${SEGMENT[type]}/${id}/availability`,
+      `${this.base}/products/${id}/availability`,
       { isAvailable },
       { context: vendorContext() },
     );

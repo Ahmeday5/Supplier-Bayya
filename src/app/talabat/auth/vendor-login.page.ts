@@ -70,7 +70,7 @@ export const EGYPT_PHONE = /^01[0125]\d{8}$/;
         [phone]="form.controls.phoneNumber.value"
         submitLabel="تسجيل الدخول"
         [busy]="loggingIn()"
-        (verified)="login()"
+        (verified)="login($event)"
         (back)="step.set('phone')"
       />
       @if (error()) {
@@ -109,11 +109,11 @@ export class VendorLoginPage {
     this.step.set('otp');
   }
 
-  protected login(): void {
+  protected login(code: string): void {
     this.loggingIn.set(true);
     this.error.set('');
     this.auth
-      .login(this.form.controls.phoneNumber.value)
+      .login(this.form.controls.phoneNumber.value, code)
       .pipe(finalize(() => this.loggingIn.set(false)))
       .subscribe({
         next: (vendor) => {

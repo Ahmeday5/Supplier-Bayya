@@ -1,7 +1,6 @@
-import { inject, InjectionToken } from '@angular/core';
+import { InjectionToken } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ToastService } from '../../shared/ui/toast/toast.service';
 
 /**
  * Delivers an OTP code to a phone number (SMS / WhatsApp).
@@ -16,12 +15,12 @@ export interface OtpSender {
   send(phoneNumber: string, code: string): Observable<void>;
 }
 
-/** Shows the code on screen while no SMS provider is wired (environment.otpDebug). */
+/**
+ * Test mode (environment.otpDebug) while no SMS provider is wired: delivers
+ * nothing and shows nothing — the tester types the fixed test code (000000).
+ */
 class DebugOtpSender implements OtpSender {
-  constructor(private readonly toast: ToastService) {}
-
-  send(_phone: string, code: string): Observable<void> {
-    this.toast.info(`(وضع الاختبار) كود التحقق: ${code}`, 15000);
+  send(): Observable<void> {
     return of(undefined);
   }
 }
@@ -36,12 +35,11 @@ class UnconfiguredOtpSender implements OtpSender {
 
 export const OTP_SENDER = new InjectionToken<OtpSender>('OTP_SENDER', {
   providedIn: 'root',
-  factory: () =>
-    environment.otpDebug ? new DebugOtpSender(inject(ToastService)) : new UnconfiguredOtpSender(),
+  factory: () => (environment.otpDebug ? new DebugOtpSender() : new UnconfiguredOtpSender()),
 });
 
-/** Cryptographically random 4-digit code. */
+/** Cryptographically random 6-digit code. */
 export function generateOtpCode(): string {
   const [n] = crypto.getRandomValues(new Uint32Array(1));
-  return String(n % 10000).padStart(4, '0');
+  return String(n % 1000000).padStart(6, '0');
 }

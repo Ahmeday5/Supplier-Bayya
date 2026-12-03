@@ -67,18 +67,22 @@ export function unwrapRequired<T>(): OperatorFunction<ApiEnvelope<T>, T> {
   });
 }
 
-type FormValue = string | number | boolean | File | null | undefined;
+type FormScalar = string | number | boolean | File | null | undefined;
+export type FormValue = FormScalar | readonly (string | number)[];
 
 /**
  * Builds multipart form-data with the exact (PascalCase) field names the API expects.
  * Skips null/undefined/'' so optional fields — and unchanged images — are omitted.
+ * An array repeats the field once per item (an empty array sends nothing).
  * Numbers use a dot decimal separator; booleans are "true"/"false".
  */
 export function toFormData(fields: Record<string, FormValue>): FormData {
   const data = new FormData();
   for (const [key, value] of Object.entries(fields)) {
     if (value === null || value === undefined || value === '') continue;
-    if (value instanceof File) data.append(key, value, value.name);
+    if (Array.isArray(value)) {
+      for (const item of value) data.append(key, String(item));
+    } else if (value instanceof File) data.append(key, value, value.name);
     else data.append(key, String(value));
   }
   return data;

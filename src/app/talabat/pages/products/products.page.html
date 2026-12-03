@@ -72,10 +72,11 @@
           <th>المنتج</th>
           <th>التصنيف</th>
           <th>السعر</th>
+          @if (hasFood()) {
+            <th>التحضير</th>
+          }
           @if (hasStock()) {
             <th>المخزون</th>
-          } @else {
-            <th>التحضير</th>
           }
           <th>متاح</th>
           <th><span class="visually-hidden">إجراءات</span></th>
@@ -85,7 +86,9 @@
         @if (products.loading() && !products.items().length) {
           @for (i of 6 | range; track i) {
             <tr>
-              <td colspan="6"><span class="ui-skeleton" style="--h: 40px"></span></td>
+              <td [attr.colspan]="columns()">
+                <span class="ui-skeleton" style="--h: 40px"></span>
+              </td>
             </tr>
           }
         }
@@ -133,6 +136,15 @@
                 <s class="ui-num">{{ p.priceBefore | egp }}</s>
               }
             </td>
+            @if (hasFood()) {
+              <td>
+                @if (p.preparationTimeMinutes !== null && p.preparationTimeMinutes !== undefined) {
+                  <span class="ui-num">{{ p.preparationTimeMinutes }}</span> دقيقة
+                } @else {
+                  —
+                }
+              </td>
+            }
             @if (hasStock()) {
               <td>
                 <span
@@ -148,10 +160,6 @@
                 @if (!p.stockQuantity) {
                   <small class="stock__hint">نفد</small>
                 }
-              </td>
-            } @else {
-              <td>
-                <span class="ui-num">{{ p.preparationTimeMinutes ?? 0 }}</span> دقيقة
               </td>
             }
             <td>
@@ -203,12 +211,14 @@
 }
 
 @if (editing(); as current) {
-  <app-product-form-dialog
-    [storeId]="ctx.storeId()"
-    [storeType]="storeType()"
-    [product]="current === 'new' ? null : current"
-    [categories]="categoryOptions()"
-    (saved)="onSaved()"
-    (closed)="editing.set(null)"
-  />
+  @if (ctx.mainCategory(); as mainCategory) {
+    <app-product-form-dialog
+      [storeId]="ctx.storeId()"
+      [mainCategory]="mainCategory"
+      [product]="current === 'new' ? null : current"
+      [categories]="categoryOptions()"
+      (saved)="onSaved()"
+      (closed)="editing.set(null)"
+    />
+  }
 }

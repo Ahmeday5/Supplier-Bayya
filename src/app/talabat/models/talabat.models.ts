@@ -1,4 +1,4 @@
-import { OrderStatus, PaymentMethod, StoreType } from './enums';
+import { OrderStatus, PaymentMethod } from './enums';
 
 // ── Envelope ──────────────────────────────────────────────
 /** Every Talabat endpoint answers `{ message, data }`; toggle/delete answer `{ message }`. */
@@ -35,6 +35,8 @@ export interface VendorRegisterBody {
   fullName: string;
   phoneNumber: string;
   email?: string;
+  /** The OTP sent to the phone (checked by the server). */
+  code: string;
 }
 
 export interface VendorStatsDto {
@@ -48,12 +50,63 @@ export interface VendorStatsDto {
   monthRevenue: number;
 }
 
+// ── Categories ────────────────────────────────────────────
+/** A sub category as attached to a store. */
+export interface SubCategoryRefDto {
+  id: number;
+  nameAr: string;
+  nameEn: string;
+}
+
+export interface SubCategoryDto {
+  id: number;
+  mainCategoryId: number;
+  nameAr: string;
+  nameEn: string;
+  imageUrl?: string;
+  sortOrder: number;
+  isActive: boolean;
+  /** Admin endpoints only. */
+  storesCount?: number;
+}
+
+/**
+ * A store's main category (replaces the old StoreType enum). Its flags decide
+ * which sections the product form shows for every store in it.
+ */
+export interface MainCategoryDto {
+  id: number;
+  nameAr: string;
+  nameEn: string;
+  imageUrl?: string;
+  sortOrder: number;
+  isActive: boolean;
+  /** Food section: preparation time, calories, spicy, vegetarian. */
+  hasFoodDetails: boolean;
+  /** Retail section: brand, unit, barcode. */
+  hasRetailDetails: boolean;
+  /** Pharmacy section: active ingredient, manufacturer, dosage form, barcode, prescription. */
+  hasPharmacyDetails: boolean;
+  /** Products have stock; StockQuantity is required. */
+  trackStock: boolean;
+  /** Admin endpoints only. */
+  storesCount?: number;
+  subCategories: SubCategoryDto[];
+}
+
+/** By sortOrder, then Arabic name. */
+export function bySortOrder<T extends { sortOrder: number; nameAr: string }>(a: T, b: T): number {
+  return a.sortOrder - b.sortOrder || a.nameAr.localeCompare(b.nameAr, 'ar');
+}
+
 // ── Stores ────────────────────────────────────────────────
 export interface StoreDto {
   id: number;
   vendorId: number;
   vendorName?: string;
-  storeType: StoreType;
+  mainCategoryId: number;
+  mainCategoryName?: string;
+  subCategories: SubCategoryRefDto[];
   name: string;
   description?: string;
   logoUrl?: string;
@@ -64,8 +117,17 @@ export interface StoreDto {
   branchesCount: number;
 }
 
+/** GET api/TalabatVendor/stores/{storeId}. */
+export interface StoreDetailsDto {
+  store: StoreDto;
+  mainCategory: MainCategoryDto;
+}
+
 export interface StoreFormValue {
-  storeType: StoreType;
+  /** Sent on create only: the main category can't change afterwards. */
+  mainCategoryId: number;
+  /** Full replace on update (an empty list clears them). */
+  subCategoryIds: number[];
   name: string;
   description: string;
   logo: File | null;
@@ -124,6 +186,7 @@ export function toUpsertBranch(b: BranchDto, changes: Partial<UpsertBranch> = {}
 }
 
 // ── Products ──────────────────────────────────────────────
+/** One product shape for every store; unused sections come back empty. */
 export interface ProductDto {
   id: number;
   storeId: number;
@@ -135,36 +198,24 @@ export interface ProductDto {
   priceBefore?: number;
   hasOffer: boolean;
   isAvailable: boolean;
-}
-
-export interface RestaurantProductDto extends ProductDto {
-  preparationTimeMinutes: number;
+  // Food
+  preparationTimeMinutes?: number;
   calories?: number;
   isSpicy: boolean;
   isVegetarian: boolean;
-}
-
-export interface SupermarketProductDto extends ProductDto {
+  // Retail
   brand?: string;
-  barcode?: string;
   unit?: string;
-  stockQuantity: number;
-  maxOrderLimit?: number;
-}
-
-export interface PharmacyProductDto extends ProductDto {
+  barcode?: string;
+  // Pharmacy
   activeIngredient?: string;
   manufacturer?: string;
   dosageForm?: string;
-  barcode?: string;
   requiresPrescription: boolean;
-  stockQuantity: number;
-  maxOrderLimit?: number;
+  /** Null when the category doesn't track stock. */
+  stockQuantity?: number | null;
+  maxOrderLimit?: number | null;
 }
-
-/** Any product row (the shape depends on the store type). */
-export type AnyProduct = ProductDto &
-  Partial<RestaurantProductDto & SupermarketProductDto & PharmacyProductDto>;
 
 export interface ProductFilters {
   category?: string;
@@ -193,7 +244,8 @@ export interface OrderDto {
   storeLogoUrl?: string;
   branchId: number;
   branchName: string;
-  storeType: StoreType;
+  mainCategoryId: number;
+  mainCategoryName?: string;
   status: OrderStatus;
   paymentMethod: PaymentMethod;
   deliveryAddress: string;

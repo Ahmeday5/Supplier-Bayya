@@ -1,8 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable, switchMap, tap } from 'rxjs';
-import { environment } from '../../../environments/environment';
-import { ToastService } from '../../shared/ui/toast/toast.service';
+import { map, Observable, switchMap } from 'rxjs';
 import { generateOtpCode, OTP_SENDER } from '../core/otp-sender';
 import { publicContext, TALABAT_API, unwrap, vendorContext } from '../core/talabat-http';
 import {
@@ -19,38 +17,27 @@ export class TalabatVendorAuthService {
   private readonly http = inject(HttpClient);
   private readonly api = inject(TALABAT_API);
   private readonly otpSender = inject(OTP_SENDER);
-  private readonly toast = inject(ToastService);
 
-  /** Generates a code, delivers it to the phone, then registers it with the server. */
+  /**
+   * Generates a code, registers it with the server, and only then delivers it to
+   * the phone — so a failed save (e.g. a timeout) never shows a code that login
+   * would reject; the error is shown instead.
+   */
   sendOtp(phoneNumber: string): Observable<MessageResponse> {
     const otpCode = generateOtpCode();
-    return this.otpSender.send(phoneNumber, otpCode).pipe(
-      switchMap(() =>
-        this.http.post<MessageResponse>(
-          `${this.api}/Otp/save`,
-          { phoneNumber, otpCode },
-          { context: publicContext() },
-        ),
-      ),
-      // Debug mode (see environment.otpDebug): show exactly what the server answered.
-      tap((res) => {
-        if (environment.otpDebug) {
-          this.toast.info(`ردّ السيرفر على Otp/save: ${describeResponse(res)}`, 20000);
-        }
-      }),
-    );
+    return this.http
+      .post<MessageResponse>(
+        `${this.api}/Otp/save`,
+        { phoneNumber, otpCode },
+        { context: publicContext() },
+      )
+      .pipe(switchMap((res) => this.otpSender.send(phoneNumber, otpCode).pipe(map(() => res))));
   }
 
-  /** 400 = invalid or expired code. */
-  verifyOtp(otp: string): Observable<MessageResponse> {
-    return this.http.post<MessageResponse>(
-      `${this.api}/Otp/verify`,
-      { otp },
-      { context: publicContext() },
-    );
-  }
-
-  /** Creates an INACTIVE account (an admin must activate it). */
+  /**
+   * Creates an INACTIVE account (an admin must activate it).
+   * `code` = the OTP sent to the phone; the server checks it.
+   */
   register(body: VendorRegisterBody): Observable<VendorDto> {
     return this.http
       .post<ApiEnvelope<VendorDto>>(`${this.api}/TalabatVendor/register`, body, {
@@ -59,12 +46,15 @@ export class TalabatVendorAuthService {
       .pipe(unwrap());
   }
 
-  /** 401 + "حسابك غير نشط" → account not activated yet. */
-  login(phoneNumber: string): Observable<VendorDto> {
+  /**
+   * `code` = the OTP sent to the phone; the server checks it (400 when wrong/expired).
+   * 401 + "حسابك غير نشط" → account not activated yet.
+   */
+  login(phoneNumber: string, code: string): Observable<VendorDto> {
     return this.http
       .post<ApiEnvelope<VendorDto>>(
         `${this.api}/TalabatVendor/login`,
-        { phoneNumber, rememberMe: false },
+        { phoneNumber, code, rememberMe: false },
         { context: publicContext() },
       )
       .pipe(unwrap());
@@ -94,11 +84,4 @@ export class TalabatVendorAuthService {
       { context: vendorContext() },
     );
   }
-}
-
-/** Short readable form of an API response for the debug toast. */
-function describeResponse(res: unknown): string {
-  if (res === null || res === undefined || res === '') return '(بدون محتوى)';
-  const text = typeof res === 'string' ? res : JSON.stringify(res);
-  return text.length > 300 ? text.slice(0, 300) + '…' : text;
 }

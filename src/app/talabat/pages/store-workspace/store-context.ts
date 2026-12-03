@@ -6,7 +6,8 @@ import { StoreDto } from '../../models/talabat.models';
 /**
  * The store being managed under /talabat-vendor/stores/:storeId.
  * Provided by the workspace page, so its child tabs (overview, branches, products)
- * share one loaded store — including its type, which decides the product form.
+ * share one loaded store — including its main category, whose flags drive the
+ * product form.
  */
 @Injectable()
 export class StoreContext {
@@ -15,10 +16,10 @@ export class StoreContext {
   readonly storeId = signal(0);
   private readonly data = remoteData(() => this.api.get(this.storeId()), { immediate: false });
 
-  readonly store = this.data.value;
+  readonly store = computed(() => this.data.value()?.store);
+  readonly mainCategory = computed(() => this.data.value()?.mainCategory ?? null);
   readonly loading = this.data.loading;
   readonly error = this.data.error;
-  readonly storeType = computed(() => this.store()?.storeType ?? null);
 
   load(id: number): void {
     this.storeId.set(id);
@@ -30,6 +31,8 @@ export class StoreContext {
   }
 
   patch(changes: Partial<StoreDto>): void {
-    this.data.update((store) => (store ? { ...store, ...changes } : store));
+    this.data.update((details) =>
+      details ? { ...details, store: { ...details.store, ...changes } } : details,
+    );
   }
 }

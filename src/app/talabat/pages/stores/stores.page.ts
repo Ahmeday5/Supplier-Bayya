@@ -8,7 +8,7 @@ import { ErrorStateComponent } from '../../../shared/ui/state/error-state.compon
 import { RangePipe } from '../../../shared/pipes/range.pipe';
 import { TalabatStoresService } from '../../data-access/talabat-stores.service';
 import { StoreDto } from '../../models/talabat.models';
-import { StoreTypeBadgeComponent } from '../../shared/badges';
+import { StoreCategoryBadgeComponent, SubCategoryChipsComponent } from '../../shared/badges';
 import { StoreFormDialogComponent } from './store-form-dialog.component';
 import { StoreStatusComponent } from './store-status.component';
 import { PageHeroComponent } from '../../../shared/ui/page-hero/page-hero.component';
@@ -22,7 +22,8 @@ import { PageHeroComponent } from '../../../shared/ui/page-hero/page-hero.compon
     RangePipe,
     EmptyStateComponent,
     ErrorStateComponent,
-    StoreTypeBadgeComponent,
+    StoreCategoryBadgeComponent,
+    SubCategoryChipsComponent,
     StoreFormDialogComponent,
     StoreStatusComponent,
   ],
@@ -32,7 +33,7 @@ import { PageHeroComponent } from '../../../shared/ui/page-hero/page-hero.compon
       <app-page-hero
         icon="fa-store"
         title="محلاتي"
-        subtitle="أدِر محلاتك وفروعها ومنتجاتها. يمكنك امتلاك أكثر من محل وبأنواع مختلفة."
+        subtitle="أدِر محلاتك وفروعها ومنتجاتها. يمكنك امتلاك أكثر من محل وفي أقسام مختلفة."
       >
         <button
           hero-actions
@@ -62,7 +63,7 @@ import { PageHeroComponent } from '../../../shared/ui/page-hero/page-hero.compon
         <app-empty-state
           icon="fa-store"
           title="لم تضف أي محل بعد"
-          message="أضف محلك الأول (مطعم أو سوبر ماركت أو صيدلية) وابدأ استقبال الطلبات."
+          message="أضف محلك الأول واختر قسمه، وابدأ استقبال الطلبات."
         >
           <button type="button" class="ui-btn ui-btn--primary" (click)="creating.set(true)">
             <i class="fa-solid fa-plus" aria-hidden="true"></i> إضافة أول محل
@@ -86,9 +87,10 @@ import { PageHeroComponent } from '../../../shared/ui/page-hero/page-hero.compon
               </a>
               <div class="store__body">
                 <div class="ui-row">
-                  <app-store-type [type]="store.storeType" />
+                  <app-store-category [name]="store.mainCategoryName" />
                   <app-store-status [store]="store" />
                 </div>
+                <app-sub-category-chips class="store__subs" [items]="store.subCategories" />
                 <h3 class="store__name">
                   <a [routerLink]="[store.id]">{{ store.name }}</a>
                 </h3>
@@ -177,6 +179,10 @@ import { PageHeroComponent } from '../../../shared/ui/page-hero/page-hero.compon
     }
     .store__name a:hover {
       color: var(--c-primary-600);
+    }
+    .store__subs {
+      display: block;
+      margin-top: 8px;
     }
     .store__desc {
       margin: 0;

@@ -14,7 +14,7 @@ import { ModalComponent } from '../../../shared/ui/modal/modal.component';
 import { ErrorStateComponent } from '../../../shared/ui/state/error-state.component';
 import { TalabatVendorOrdersService } from '../../data-access/talabat-vendor-orders.service';
 import { NewOrdersWatcher } from '../../layout/new-orders-watcher.service';
-import { PAYMENT_METHODS, STORE_TYPES } from '../../models/enums';
+import { PAYMENT_METHODS } from '../../models/enums';
 import { OrderStatusBadgeComponent } from '../../shared/badges';
 import { CairoDatePipe, EgpPipe } from '../../shared/format';
 import { mapsLink } from '../../shared/location/parse-location';
@@ -51,7 +51,6 @@ export class OrderDetailsPage {
     immediate: false,
   });
   protected readonly PAYMENT = PAYMENT_METHODS;
-  protected readonly STORE_TYPES = STORE_TYPES;
   protected readonly flowLabels = FLOW_LABELS;
 
   protected readonly showPrescription = signal(false);

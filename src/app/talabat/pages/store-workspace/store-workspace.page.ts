@@ -13,7 +13,7 @@ import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { ErrorStateComponent } from '../../../shared/ui/state/error-state.component';
 import { TalabatStoresService } from '../../data-access/talabat-stores.service';
 import { StoreDto } from '../../models/talabat.models';
-import { StoreTypeBadgeComponent } from '../../shared/badges';
+import { StoreCategoryBadgeComponent, SubCategoryChipsComponent } from '../../shared/badges';
 import { CairoDatePipe } from '../../shared/format';
 import { StoreFormDialogComponent } from '../stores/store-form-dialog.component';
 import { StoreStatusComponent } from '../stores/store-status.component';
@@ -28,7 +28,8 @@ import { StoreContext } from './store-context';
     RouterLink,
     RouterLinkActive,
     ErrorStateComponent,
-    StoreTypeBadgeComponent,
+    StoreCategoryBadgeComponent,
+    SubCategoryChipsComponent,
     StoreStatusComponent,
     StoreFormDialogComponent,
     CairoDatePipe,

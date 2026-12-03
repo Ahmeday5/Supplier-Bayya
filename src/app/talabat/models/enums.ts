@@ -1,6 +1,7 @@
-/** Enums are strings on the wire (requests and responses). */
-
-export type StoreType = 'Restaurant' | 'Supermarket' | 'Pharmacy';
+/**
+ * Enums are strings on the wire (requests and responses).
+ * Store kinds are NOT an enum: they are main categories loaded from the API.
+ */
 
 export type OrderStatus =
   'Pending' | 'Accepted' | 'Preparing' | 'OutForDelivery' | 'Delivered' | 'Cancelled' | 'Rejected';
@@ -8,14 +9,6 @@ export type OrderStatus =
 export type PaymentMethod = 'CashOnDelivery' | 'Wallet';
 
 type Tone = 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'dark';
-
-export const STORE_TYPES: Record<StoreType, { label: string; icon: string; tone: Tone }> = {
-  Restaurant: { label: 'مطعم', icon: 'fa-utensils', tone: 'warning' },
-  Supermarket: { label: 'سوبر ماركت', icon: 'fa-basket-shopping', tone: 'success' },
-  Pharmacy: { label: 'صيدلية', icon: 'fa-prescription-bottle-medical', tone: 'info' },
-};
-
-export const STORE_TYPE_LIST = Object.keys(STORE_TYPES) as StoreType[];
 
 export const ORDER_STATUSES: Record<OrderStatus, { label: string; icon: string; tone: Tone }> = {
   Pending: { label: 'في انتظار القبول', icon: 'fa-bell', tone: 'danger' },

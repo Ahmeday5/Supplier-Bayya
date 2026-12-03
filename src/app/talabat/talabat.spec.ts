@@ -7,9 +7,12 @@ import { authInterceptor } from '../core/interceptors/auth.interceptor';
 import { generateOtpCode } from './core/otp-sender';
 import { toFormData } from './core/talabat-http';
 import { VendorSession } from './core/vendor-session.service';
+import { TalabatProductsService } from './data-access/talabat-products.service';
+import { TalabatStoresService } from './data-access/talabat-stores.service';
 import { TalabatVendorOrdersService } from './data-access/talabat-vendor-orders.service';
 import { ORDER_TRANSITIONS } from './models/enums';
 import { OrderDto, Page } from './models/talabat.models';
+import { productSections } from './pages/products/product-fields';
 import { deliveryFee, formatClock, parseUtc } from './shared/format';
 
 describe('Talabat helpers', () => {
@@ -55,8 +58,42 @@ describe('Talabat helpers', () => {
     expect((data.get('Logo') as File).name).toBe('logo.png');
   });
 
-  it('generateOtpCode: always 4 digits', () => {
-    for (let i = 0; i < 50; i++) expect(generateOtpCode()).toMatch(/^\d{4}$/);
+  it('toFormData: an array repeats the field once per item; empty sends nothing', () => {
+    const data = toFormData({ SubCategoryIds: [3, 7], Other: [] });
+    expect(data.getAll('SubCategoryIds')).toEqual(['3', '7']);
+    expect(data.has('Other')).toBeFalse();
+  });
+
+  it('productSections: follow the main category flags; barcode shown once', () => {
+    const flags = {
+      hasFoodDetails: false,
+      hasRetailDetails: false,
+      hasPharmacyDetails: false,
+      trackStock: false,
+    };
+    const keys = (f: typeof flags) => productSections(f).map((s) => s.key);
+    const fieldKeys = (f: typeof flags) =>
+      productSections(f).flatMap((s) => s.fields.map((x) => x.key));
+
+    expect(keys(flags)).toEqual([]);
+    expect(keys({ ...flags, hasFoodDetails: true })).toEqual(['food']);
+    expect(keys({ ...flags, hasRetailDetails: true, trackStock: true })).toEqual([
+      'retail',
+      'stock',
+    ]);
+
+    const both = fieldKeys({ ...flags, hasRetailDetails: true, hasPharmacyDetails: true });
+    expect(both.filter((k) => k === 'barcode').length).toBe(1);
+    expect(fieldKeys({ ...flags, hasPharmacyDetails: true })).toContain('barcode');
+    expect(fieldKeys({ ...flags, hasPharmacyDetails: true })).toContain('requiresPrescription');
+
+    const stock = productSections({ ...flags, trackStock: true })[0].fields[0];
+    expect(stock.api).toBe('StockQuantity');
+    expect(stock.required).toBeTrue();
+  });
+
+  it('generateOtpCode: always 6 digits', () => {
+    for (let i = 0; i < 50; i++) expect(generateOtpCode()).toMatch(/^\d{6}$/);
   });
 
   it('final statuses have no actions; Pending can be accepted or rejected', () => {
@@ -113,6 +150,79 @@ describe('Talabat vendor API wiring', () => {
     const req = backend.expectOne(`${environment.apiUrl}/api/TalabatVendor/orders/5`);
     expect(req.request.headers.get('Authorization')).toBe('Bearer vendor-token');
     req.flush({ data: {} });
+  });
+
+  it('products: one API for every store (no per-type segments)', () => {
+    const api = TestBed.inject(TalabatProductsService);
+    const base = `${environment.apiUrl}/api/TalabatVendor`;
+    const value = {
+      name: 'x',
+      description: '',
+      category: '',
+      price: 10,
+      priceBefore: null,
+      isAvailable: true,
+      image: null,
+      extra: { StockQuantity: 0 },
+    };
+
+    api.create(4, value).subscribe();
+    const create = backend.expectOne(`${base}/stores/4/products`);
+    expect(create.request.method).toBe('POST');
+    expect((create.request.body as FormData).get('StockQuantity')).toBe('0');
+    create.flush({ data: { id: 1 } });
+
+    api.update(9, value).subscribe();
+    backend.expectOne((r) => r.method === 'PUT' && r.url === `${base}/products/9`).flush({});
+    api.delete(9).subscribe();
+    backend.expectOne((r) => r.method === 'DELETE' && r.url === `${base}/products/9`).flush({});
+    api.setAvailability(9, false).subscribe();
+    const patch = backend.expectOne(`${base}/products/9/availability`);
+    expect(patch.request.body).toEqual({ isAvailable: false });
+    patch.flush({});
+  });
+
+  it('stores: main category on create only; sub categories repeated; details shape', () => {
+    const api = TestBed.inject(TalabatStoresService);
+    const base = `${environment.apiUrl}/api/TalabatVendor`;
+    const value = {
+      mainCategoryId: 2,
+      subCategoryIds: [5, 6],
+      name: 'محل',
+      description: '',
+      logo: null,
+      cover: null,
+    };
+
+    api.create(value).subscribe();
+    const create = backend.expectOne((r) => r.method === 'POST' && r.url === `${base}/stores`);
+    const body = create.request.body as FormData;
+    expect(body.get('MainCategoryId')).toBe('2');
+    expect(body.getAll('SubCategoryIds')).toEqual(['5', '6']);
+    create.flush({ data: { id: 1 } });
+
+    api.update(1, { ...value, subCategoryIds: [] }).subscribe();
+    const update = backend.expectOne((r) => r.method === 'PUT' && r.url === `${base}/stores/1`);
+    expect((update.request.body as FormData).has('MainCategoryId')).toBeFalse();
+    expect((update.request.body as FormData).has('SubCategoryIds')).toBeFalse();
+    update.flush({ data: {} });
+
+    let mainName = '';
+    api.get(1).subscribe((d) => (mainName = d.mainCategory.nameAr));
+    backend
+      .expectOne(`${base}/stores/1`)
+      .flush({ data: { store: { id: 1 }, mainCategory: { id: 2, nameAr: 'سوبر ماركت' } } });
+    expect(mainName).toBe('سوبر ماركت');
+
+    let order: number[] = [];
+    api.mainCategories().subscribe((list) => (order = list.map((c) => c.id)));
+    backend.expectOne(`${base}/mainCategories`).flush({
+      data: [
+        { id: 1, nameAr: 'ب', sortOrder: 2, subCategories: [] },
+        { id: 2, nameAr: 'أ', sortOrder: 1, subCategories: [] },
+      ],
+    });
+    expect(order).toEqual([2, 1]);
   });
 
   it('a 401 ends only the vendor session', () => {

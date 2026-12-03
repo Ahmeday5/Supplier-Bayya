@@ -83,9 +83,14 @@ import { EGYPT_PHONE } from './vendor-login.page';
         [phone]="form.controls.phoneNumber.value"
         submitLabel="إنشاء الحساب"
         [busy]="registering()"
-        (verified)="register()"
+        (verified)="register($event)"
         (back)="step.set('details')"
       />
+      @if (error()) {
+        <div class="ui-callout ui-callout--danger" role="alert" style="margin-top: 16px">
+          <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>{{ error() }}
+        </div>
+      }
     }
   `,
   styleUrl: './auth-page.scss',
@@ -114,11 +119,12 @@ export class VendorRegisterPage {
     this.step.set('otp');
   }
 
-  protected register(): void {
+  protected register(code: string): void {
     const { fullName, phoneNumber, email } = this.form.getRawValue();
     this.registering.set(true);
+    this.error.set('');
     this.auth
-      .register({ fullName: fullName.trim(), phoneNumber, email: email.trim() || undefined })
+      .register({ fullName: fullName.trim(), phoneNumber, email: email.trim() || undefined, code })
       .pipe(finalize(() => this.registering.set(false)))
       .subscribe({
         next: () =>
@@ -126,9 +132,10 @@ export class VendorRegisterPage {
             state: { registered: true },
           }),
         error: (err) => {
-          // Field errors (e.g. phone already used) go back to the form.
-          this.step.set('details');
-          if (!applyServerErrors(this.form, err)) this.error.set(err.message);
+          // Field errors (e.g. phone already used) go back to the form; anything
+          // else (e.g. a wrong code) stays on the code step with the server's message.
+          if (applyServerErrors(this.form, err)) this.step.set('details');
+          else this.error.set(err.message);
         },
       });
   }

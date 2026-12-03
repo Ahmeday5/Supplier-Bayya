@@ -15,7 +15,6 @@ import { TalabatVendorAuthService } from '../../data-access/talabat-vendor-auth.
 import { TalabatVendorOrdersService } from '../../data-access/talabat-vendor-orders.service';
 import { NewOrdersWatcher } from '../../layout/new-orders-watcher.service';
 import { CairoDatePipe, EgpPipe } from '../../shared/format';
-import { StoreTypeBadgeComponent } from '../../shared/badges';
 import { PageHeroComponent } from '../../../shared/ui/page-hero/page-hero.component';
 import { StatCardComponent, StatTone } from '../../../shared/ui/stat-card/stat-card.component';
 import { CountUpDirective } from '../../../shared/ui/count-up/count-up.directive';
@@ -32,7 +31,6 @@ import { CountUpDirective } from '../../../shared/ui/count-up/count-up.directive
     CairoDatePipe,
     RangePipe,
     ErrorStateComponent,
-    StoreTypeBadgeComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './vendor-dashboard.page.html',

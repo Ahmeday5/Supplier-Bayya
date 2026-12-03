@@ -14,11 +14,14 @@ import { finalize, map, take, timer } from 'rxjs';
 import { TalabatVendorAuthService } from '../data-access/talabat-vendor-auth.service';
 
 const RESEND_AFTER_S = 60;
-const CODE_LENGTH = 4;
+/** The server now uses 6-digit codes (fixed 000000 while testing). */
+const CODE_LENGTH = 6;
 
 /**
- * "We sent a code to 01xxxxxxxxx" step: sends the OTP on start, verifies it,
- * and allows re-sending after a countdown. Emits `verified` on success.
+ * "We sent a code to 01xxxxxxxxx" step: sends the OTP on start and allows
+ * re-sending after a countdown. Emits `verified` with the typed code: the server
+ * checks it inside login / register (their `Code` field), so it isn't verified
+ * separately here — a separate check could use the code up first.
  */
 @Component({
   selector: 'app-otp-step',
@@ -47,7 +50,7 @@ const CODE_LENGTH = 4;
           inputmode="numeric"
           autocomplete="one-time-code"
           [maxlength]="length"
-          placeholder="••••"
+          placeholder="••••••"
           [disabled]="sending()"
         />
         @if (error()) {
@@ -57,7 +60,7 @@ const CODE_LENGTH = 4;
         <button
           type="submit"
           class="ui-btn ui-btn--primary ui-btn--lg ui-btn--block"
-          [class.is-loading]="verifying() || busy()"
+          [class.is-loading]="busy()"
           [disabled]="code().length !== length || sending()"
         >
           {{ submitLabel() }}
@@ -176,14 +179,13 @@ export class OtpStepComponent implements OnInit {
   readonly submitLabel = input('تأكيد');
   /** The parent is finishing (login/register) after verification. */
   readonly busy = input(false);
-  readonly verified = output<void>();
+  readonly verified = output<string>();
   readonly back = output<void>();
 
   protected readonly length = CODE_LENGTH;
   protected readonly code = signal('');
   protected readonly error = signal('');
   protected readonly sending = signal(false);
-  protected readonly verifying = signal(false);
   protected readonly countdown = signal(0);
 
   ngOnInit(): void {
@@ -214,19 +216,8 @@ export class OtpStepComponent implements OnInit {
   }
 
   protected verify(): void {
-    if (this.code().length !== CODE_LENGTH || this.verifying() || this.busy()) return;
-    this.verifying.set(true);
-    this.auth
-      .verifyOtp(this.code())
-      .pipe(
-        finalize(() => this.verifying.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: () => this.verified.emit(),
-        error: (err) =>
-          this.error.set(err.status === 400 ? 'الكود غير صحيح أو انتهت صلاحيته' : err.message),
-      });
+    if (this.code().length !== CODE_LENGTH || this.busy()) return;
+    this.verified.emit(this.code());
   }
 
   private startCountdown(): void {

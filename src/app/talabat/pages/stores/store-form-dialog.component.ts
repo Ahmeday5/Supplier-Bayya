@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   inject,
   input,
@@ -8,23 +9,37 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NgTemplateOutlet } from '@angular/common';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
+import { remoteData } from '../../../core/data/remote-data';
 import { ApiError } from '../../../core/http/api-error';
 import { ModalComponent } from '../../../shared/ui/modal/modal.component';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { applyServerErrors, errorOf } from '../../../shared/forms/form-errors';
 import { TalabatStoresService } from '../../data-access/talabat-stores.service';
-import { STORE_TYPE_LIST, STORE_TYPES, StoreType } from '../../models/enums';
-import { StoreDto } from '../../models/talabat.models';
+import {
+  bySortOrder,
+  MainCategoryDto,
+  StoreDto,
+  StoreFormValue,
+  SubCategoryRefDto,
+} from '../../models/talabat.models';
 import { ImagePickerComponent } from '../../shared/image-picker.component';
 
-/** Create (store = null) or edit a store. */
+/** The server accepts at most 20 sub categories per store. */
+const MAX_SUBS = 20;
+
+/**
+ * Create (store = null) or edit a store.
+ * Create: pick a main category (cards), then any of its sub categories (chips).
+ * Edit: the main category is read-only; the sub categories are a full replace.
+ */
 @Component({
   selector: 'app-store-form-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, ModalComponent, ImagePickerComponent],
+  imports: [NgTemplateOutlet, ReactiveFormsModule, ModalComponent, ImagePickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-modal
@@ -34,29 +49,127 @@ import { ImagePickerComponent } from '../../shared/image-picker.component';
       (closed)="closed.emit()"
     >
       <form id="store-form" class="ui-stack" [formGroup]="form" (ngSubmit)="save()">
-        <fieldset class="types" [disabled]="!!store()">
+        <!-- Main category -->
+        <fieldset class="cats" [disabled]="!!store()">
           <legend class="ui-field__label">
-            نوع المحل <span class="req">*</span>
+            قسم المحل <span class="req">*</span>
             @if (store()) {
-              <small class="ui-muted">(لا يمكن تغيير النوع بعد الإنشاء)</small>
+              <small class="ui-muted">(لا يمكن تغيير القسم بعد الإنشاء)</small>
             }
           </legend>
-          <div class="types__grid">
-            @for (type of types; track type) {
-              @let meta = STORE_TYPES[type];
-              <label class="type" [class.is-selected]="form.controls.storeType.value === type">
-                <input type="radio" formControlName="storeType" [value]="type" />
-                <span class="type__icon"
-                  ><i class="fa-solid {{ meta.icon }}" aria-hidden="true"></i
-                ></span>
-                <strong>{{ meta.label }}</strong>
-              </label>
-            }
-          </div>
-          @if (errorOf(form.controls.storeType); as e) {
+
+          @if (store()) {
+            <div class="cats__grid cats__grid--single">
+              <div class="cat is-selected">
+                <ng-container
+                  *ngTemplateOutlet="
+                    catBody;
+                    context: {
+                      name: category()?.nameAr ?? store()!.mainCategoryName ?? '—',
+                      image: category()?.imageUrl,
+                    }
+                  "
+                />
+              </div>
+            </div>
+          } @else if (categories.error()) {
+            <div class="ui-callout ui-callout--danger">
+              <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+              <span>{{ categories.error() }}</span>
+              <button
+                type="button"
+                class="ui-btn ui-btn--ghost ui-btn--sm"
+                (click)="categories.reload()"
+              >
+                إعادة المحاولة
+              </button>
+            </div>
+          } @else if (categories.loading() && !categories.value()) {
+            <div class="cats__grid">
+              @for (i of [1, 2, 3]; track i) {
+                <span class="ui-skeleton" style="--h: 120px; border-radius: 16px"></span>
+              }
+            </div>
+          } @else if (!activeCategories().length) {
+            <div class="ui-callout ui-callout--warning">
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              لا توجد أقسام متاحة حاليًا لإنشاء محل. حاول لاحقًا.
+            </div>
+          } @else {
+            <div class="cats__grid">
+              @for (c of activeCategories(); track c.id) {
+                <label class="cat" [class.is-selected]="mainId() === c.id">
+                  <input type="radio" formControlName="mainCategoryId" [value]="c.id" />
+                  <ng-container
+                    *ngTemplateOutlet="catBody; context: { name: c.nameAr, image: c.imageUrl }"
+                  />
+                </label>
+              }
+            </div>
+          }
+          @if (errorOf(form.controls.mainCategoryId); as e) {
             <span class="ui-field__error">{{ e }}</span>
           }
         </fieldset>
+
+        <ng-template #catBody let-name="name" let-image="image">
+          <span class="cat__img">
+            @if (image) {
+              <img [src]="image" alt="" loading="lazy" />
+            } @else {
+              <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+            }
+          </span>
+          <strong class="cat__name">{{ name }}</strong>
+        </ng-template>
+
+        <!-- Sub categories -->
+        @if (category(); as c) {
+          <div class="ui-field">
+            <span class="ui-field__label" id="subs-label">الأقسام الفرعية</span>
+            @if (subOptions().length) {
+              <div class="subs" role="group" aria-labelledby="subs-label">
+                @for (sub of subOptions(); track sub.id) {
+                  @let on = isSelected(sub.id);
+                  <button
+                    type="button"
+                    class="sub"
+                    [class.is-on]="on"
+                    [attr.aria-pressed]="on"
+                    [disabled]="!on && atLimit()"
+                    (click)="toggleSub(sub.id)"
+                  >
+                    @if (on) {
+                      <i class="fa-solid fa-check" aria-hidden="true"></i>
+                    }
+                    {{ sub.nameAr }}
+                  </button>
+                }
+              </div>
+              @if (subsError()) {
+                <span class="ui-field__error">{{ subsError() }}</span>
+              } @else {
+                <span class="ui-field__hint">
+                  اختياري — اختر ما يناسب محلك ليسهل على العملاء الوصول إليه (<span
+                    class="ui-num"
+                    >{{ selectedSubs().length }}</span
+                  >/{{ maxSubs }})
+                </span>
+              }
+            } @else {
+              <span class="ui-field__hint">لا توجد أقسام فرعية في «{{ c.nameAr }}».</span>
+            }
+            @if (droppedSubs().length) {
+              <div class="ui-callout ui-callout--warning dropped">
+                <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                <span>
+                  هذه الأقسام لم تعد متاحة وستُزال عند الحفظ:
+                  <b>{{ droppedNames() }}</b>
+                </span>
+              </div>
+            }
+          </div>
+        }
 
         <div class="ui-field">
           <label class="ui-field__label" for="store-name"
@@ -126,67 +239,109 @@ import { ImagePickerComponent } from '../../shared/image-picker.component';
     </app-modal>
   `,
   styles: `
-    .types {
+    .cats {
       border: 0;
       padding: 0;
       margin: 0;
+      min-width: 0;
     }
-    .types legend {
+    .cats legend {
       margin-bottom: 8px;
     }
-    .types__grid {
+    .cats__grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
       gap: 10px;
     }
-    .type {
+    .cats__grid--single {
+      grid-template-columns: minmax(140px, 200px);
+    }
+    .cat {
       position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 8px;
-      padding: 16px 8px;
+      padding: 10px 8px 12px;
       border: 2px solid var(--c-border);
       border-radius: var(--r-lg);
       cursor: pointer;
+      text-align: center;
       transition: all var(--t-base) var(--ease-out);
     }
-    .type input {
+    .cat input {
       position: absolute;
       opacity: 0;
     }
-    .type:hover {
+    .cat:hover {
       border-color: var(--c-primary-200);
       transform: translateY(-2px);
     }
-    .type.is-selected {
+    .cat.is-selected {
       border-color: var(--c-primary-600);
       background: var(--c-primary-50);
       box-shadow: var(--sh-focus);
     }
-    .type:has(input:focus-visible) {
+    .cat:has(input:focus-visible) {
       box-shadow: var(--sh-focus);
     }
-    .type__icon {
+    .cat__img {
       display: grid;
       place-items: center;
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 10px;
+      overflow: hidden;
       background: var(--c-surface-2);
       color: var(--c-primary-600);
-      font-size: 1.2rem;
+      font-size: 1.6rem;
     }
-    .type.is-selected .type__icon {
+    .cat__img img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .cat__name {
+      font-size: var(--fs-sm);
+    }
+    .cats:disabled .cat {
+      cursor: default;
+      transform: none;
+    }
+    .subs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .sub {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border: 1px solid var(--c-border);
+      border-radius: var(--r-full);
+      background: var(--c-surface);
+      color: var(--c-text-2);
+      font: inherit;
+      font-size: var(--fs-sm);
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--t-base) var(--ease-out);
+    }
+    .sub:hover:not(:disabled) {
+      border-color: var(--c-primary-400);
+    }
+    .sub.is-on {
+      border-color: var(--c-primary-600);
       background: var(--c-primary-600);
       color: #fff;
     }
-    .types:disabled .type:not(.is-selected) {
-      opacity: 0.4;
-    }
-    .types:disabled .type {
+    .sub:disabled {
+      opacity: 0.45;
       cursor: not-allowed;
-      transform: none;
+    }
+    .dropped {
+      margin-top: 8px;
     }
     .images {
       display: grid;
@@ -195,9 +350,6 @@ import { ImagePickerComponent } from '../../shared/image-picker.component';
     }
     @media (max-width: 576px) {
       .images {
-        grid-template-columns: 1fr;
-      }
-      .types__grid {
         grid-template-columns: 1fr;
       }
     }
@@ -209,34 +361,105 @@ export class StoreFormDialogComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly store = input<StoreDto | null>(null);
+  /** Edit mode: the store's main category (from the store details endpoint). */
+  readonly mainCategory = input<MainCategoryDto | null>(null);
   readonly saved = output<StoreDto>();
   readonly closed = output<void>();
 
-  protected readonly types = STORE_TYPE_LIST;
-  protected readonly STORE_TYPES = STORE_TYPES;
+  protected readonly maxSubs = MAX_SUBS;
   protected readonly errorOf = errorOf;
   protected readonly saving = signal(false);
-  /** Server-side image errors, shown under the matching picker. */
+  /** Server-side errors shown under the matching field. */
   protected readonly logoError = signal<string | null>(null);
   protected readonly coverError = signal<string | null>(null);
+  protected readonly subsError = signal<string | null>(null);
   protected logo: File | null = null;
   protected cover: File | null = null;
 
   protected readonly form = inject(NonNullableFormBuilder).group({
-    storeType: ['' as StoreType | '', Validators.required],
+    mainCategoryId: [null as number | null, Validators.required],
     name: ['', [Validators.required, Validators.maxLength(200)]],
     description: ['', Validators.maxLength(1000)],
   });
+
+  /** Active main categories, loaded only when needed (create, or edit without details). */
+  protected readonly categories = remoteData(() => this.api.mainCategories(), {
+    immediate: false,
+  });
+  protected readonly activeCategories = computed(() =>
+    (this.categories.value() ?? []).filter((c) => c.isActive !== false),
+  );
+
+  protected readonly mainId = toSignal(this.form.controls.mainCategoryId.valueChanges, {
+    initialValue: null,
+  });
+
+  /** The chosen main category (create) or the store's own (edit). */
+  protected readonly category = computed<MainCategoryDto | null>(() => {
+    const store = this.store();
+    const id = store ? store.mainCategoryId : this.mainId();
+    if (store && this.mainCategory()) return this.mainCategory();
+    return (this.categories.value() ?? []).find((c) => c.id === id) ?? null;
+  });
+
+  /** Sub categories the owner can pick: the active ones of the main category. */
+  protected readonly subOptions = computed(() =>
+    [...(this.category()?.subCategories ?? [])]
+      .filter((s) => s.isActive !== false)
+      .sort(bySortOrder),
+  );
+
+  protected readonly selectedSubs = signal<number[]>([]);
+  protected readonly atLimit = computed(() => this.selectedSubs().length >= MAX_SUBS);
+
+  /**
+   * The store's current sub categories that can no longer be chosen (deactivated
+   * or set by the admin): the server rejects them from the owner, so they are
+   * dropped on save — and the owner is told.
+   */
+  protected readonly droppedSubs = computed<SubCategoryRefDto[]>(() => {
+    const store = this.store();
+    if (!store || !this.category()) return [];
+    const allowed = new Set(this.subOptions().map((s) => s.id));
+    return (store.subCategories ?? []).filter((s) => !allowed.has(s.id));
+  });
+  protected readonly droppedNames = computed(() =>
+    this.droppedSubs()
+      .map((s) => s.nameAr)
+      .join('، '),
+  );
+
+  constructor() {
+    // A different main category has different sub categories.
+    this.form.controls.mainCategoryId.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      if (!this.store()) this.selectedSubs.set([]);
+      this.subsError.set(null);
+    });
+  }
 
   ngOnInit(): void {
     const store = this.store();
     if (store) {
       this.form.setValue({
-        storeType: store.storeType,
+        mainCategoryId: store.mainCategoryId,
         name: store.name,
         description: store.description ?? '',
       });
+      this.selectedSubs.set((store.subCategories ?? []).map((s) => s.id));
     }
+    if (!store || !this.mainCategory()) this.categories.reload();
+  }
+
+  protected isSelected(id: number): boolean {
+    return this.selectedSubs().includes(id);
+  }
+
+  protected toggleSub(id: number): void {
+    this.subsError.set(null);
+    this.selectedSubs.update((ids) => {
+      if (ids.includes(id)) return ids.filter((x) => x !== id);
+      return ids.length >= MAX_SUBS ? ids : [...ids, id];
+    });
   }
 
   protected save(): void {
@@ -244,9 +467,16 @@ export class StoreFormDialogComponent implements OnInit {
       this.form.markAllAsTouched();
       return;
     }
-    const { storeType, name, description } = this.form.getRawValue();
-    const value = {
-      storeType: storeType as StoreType,
+    const { mainCategoryId, name, description } = this.form.getRawValue();
+    // Only ids of the current main category that can still be chosen.
+    const allowed = new Set(this.subOptions().map((s) => s.id));
+    const subCategoryIds = this.category()
+      ? this.selectedSubs().filter((id) => allowed.has(id))
+      : this.selectedSubs();
+
+    const value: StoreFormValue = {
+      mainCategoryId: mainCategoryId!,
+      subCategoryIds,
       name: name.trim(),
       description: description.trim(),
       logo: this.logo,
@@ -269,11 +499,17 @@ export class StoreFormDialogComponent implements OnInit {
           this.saved.emit(result);
         },
         error: (err) => {
+          let inline = false;
           if (err instanceof ApiError) {
-            this.logoError.set(err.fieldErrors['logo'] ?? null);
-            this.coverError.set(err.fieldErrors['cover'] ?? null);
+            const fe = err.fieldErrors;
+            this.logoError.set(fe['logo'] ?? null);
+            this.coverError.set(fe['cover'] ?? null);
+            this.subsError.set(fe['subCategoryIds'] ?? null);
+            inline = !!(fe['logo'] || fe['cover'] || fe['subCategoryIds']);
           }
-          if (!applyServerErrors(this.form, err)) this.toast.error(err.message);
+          const applied = applyServerErrors(this.form, err);
+          // The server's message is always shown, unless a field already shows it.
+          if (!applied && !inline) this.toast.error(err.message);
         },
       });
   }

@@ -11,7 +11,7 @@ import { PaginationComponent } from '../../../shared/pagination/pagination.compo
 import { RangePipe } from '../../../shared/pipes/range.pipe';
 import { TalabatProductsService } from '../../data-access/talabat-products.service';
 import { TalabatStoresService } from '../../data-access/talabat-stores.service';
-import { AnyProduct } from '../../models/talabat.models';
+import { ProductDto } from '../../models/talabat.models';
 import { EgpPipe } from '../../shared/format';
 import { StoreContext } from '../store-workspace/store-context';
 import { ProductFormDialogComponent } from './product-form-dialog.component';
@@ -41,9 +41,10 @@ export class ProductsPage {
   private readonly confirmDialog = inject(ConfirmDialogService);
   protected readonly ctx = inject(StoreContext);
 
-  protected readonly storeType = computed(() => this.ctx.storeType()!);
-  /** Supermarkets and pharmacies track stock. */
-  protected readonly hasStock = computed(() => this.storeType() !== 'Restaurant');
+  /** Columns follow the store's main category flags. */
+  protected readonly hasStock = computed(() => !!this.ctx.mainCategory()?.trackStock);
+  protected readonly hasFood = computed(() => !!this.ctx.mainCategory()?.hasFoodDetails);
+  protected readonly columns = computed(() => 5 + +this.hasStock() + +this.hasFood());
 
   // Filters
   protected readonly search = new FormControl('', { nonNullable: true });
@@ -77,7 +78,7 @@ export class ProductsPage {
     () => !!(this.term() || this.category() || this.availability()),
   );
 
-  protected readonly editing = signal<AnyProduct | 'new' | null>(null);
+  protected readonly editing = signal<ProductDto | 'new' | null>(null);
   protected readonly busyIds = signal<ReadonlySet<number>>(new Set());
 
   constructor() {
@@ -123,12 +124,12 @@ export class ProductsPage {
     this.categories.reload();
   }
 
-  protected toggleAvailability(product: AnyProduct, event: Event): void {
+  protected toggleAvailability(product: ProductDto, event: Event): void {
     const checkbox = event.target as HTMLInputElement;
     const isAvailable = checkbox.checked;
     this.setBusy(product.id, true);
     this.api
-      .setAvailability(product.id, this.storeType(), isAvailable)
+      .setAvailability(product.id, isAvailable)
       .pipe(finalize(() => this.setBusy(product.id, false)))
       .subscribe({
         next: () => {
@@ -146,7 +147,7 @@ export class ProductsPage {
       });
   }
 
-  protected remove(product: AnyProduct): void {
+  protected remove(product: ProductDto): void {
     this.confirmDialog
       .ask({
         title: 'حذف المنتج',
@@ -159,9 +160,7 @@ export class ProductsPage {
         filter(Boolean),
         switchMap(() => {
           this.setBusy(product.id, true);
-          return this.api
-            .delete(product.id, this.storeType())
-            .pipe(finalize(() => this.setBusy(product.id, false)));
+          return this.api.delete(product.id).pipe(finalize(() => this.setBusy(product.id, false)));
         }),
       )
       .subscribe({

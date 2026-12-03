@@ -27,10 +27,11 @@
           </span>
           <div class="head__info">
             <div class="ui-row">
-              <app-store-type [type]="store.storeType" />
+              <app-store-category [name]="ctx.mainCategory()?.nameAr ?? store.mainCategoryName" />
               <app-store-status [store]="store" />
             </div>
             <h2 class="head__name">{{ store.name }}</h2>
+            <app-sub-category-chips [items]="store.subCategories" />
             <p class="head__meta">
               أُنشئ {{ store.createdAt | cairoDate: 'date' }} ·
               <span class="ui-num">{{ store.branchesCount }}</span> فرع
@@ -84,6 +85,7 @@
       @if (editing()) {
         <app-store-form-dialog
           [store]="store"
+          [mainCategory]="ctx.mainCategory()"
           (saved)="onSaved($event)"
           (closed)="editing.set(false)"
         />

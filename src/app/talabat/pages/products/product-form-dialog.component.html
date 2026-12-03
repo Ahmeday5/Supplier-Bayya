@@ -119,57 +119,64 @@
     </div>
   </form>
 
-  <!-- Type-specific section -->
-  <section class="ui-form-section extra" [formGroup]="extra">
-    <h3 class="ui-form-section__title">
-      <i class="fa-solid {{ section().icon }}" aria-hidden="true"></i> {{ section().title }}
-    </h3>
-    <div class="ui-form-grid" style="--ui-form-min: 200px">
-      @for (field of section().fields; track field.key) {
-        @if (field.kind === 'bool') {
-          <label class="ui-check bool">
-            <input type="checkbox" [formControlName]="field.key" /> {{ field.label }}
-          </label>
-        } @else {
-          <div class="ui-field">
-            <label class="ui-field__label" [for]="'x-' + field.key">{{ field.label }}</label>
-            @if (field.suffix) {
-              <div class="ui-input-group">
+  <!-- Sections enabled by the store's main category -->
+  @for (section of sections(); track section.key) {
+    <section class="ui-form-section extra" [formGroup]="extra">
+      <h3 class="ui-form-section__title">
+        <i class="fa-solid {{ section.icon }}" aria-hidden="true"></i> {{ section.title }}
+      </h3>
+      <div class="ui-form-grid" style="--ui-form-min: 200px">
+        @for (field of section.fields; track field.key) {
+          @if (field.kind === 'bool') {
+            <label class="ui-check bool">
+              <input type="checkbox" [formControlName]="field.key" /> {{ field.label }}
+            </label>
+          } @else {
+            <div class="ui-field">
+              <label class="ui-field__label" [for]="'x-' + field.key">
+                {{ field.label }}
+                @if (field.required) {
+                  <span class="req">*</span>
+                }
+              </label>
+              @if (field.suffix) {
+                <div class="ui-input-group">
+                  <input
+                    [id]="'x-' + field.key"
+                    class="ui-input ui-num"
+                    type="number"
+                    [formControlName]="field.key"
+                  />
+                  <span class="ui-input-group__addon">{{ field.suffix }}</span>
+                </div>
+              } @else {
                 <input
                   [id]="'x-' + field.key"
-                  class="ui-input ui-num"
-                  type="number"
+                  class="ui-input"
+                  [class.ui-num]="field.kind === 'number'"
+                  [type]="field.kind === 'number' ? 'number' : 'text'"
                   [formControlName]="field.key"
+                  [attr.list]="field.options ? 'x-list-' + field.key : null"
                 />
-                <span class="ui-input-group__addon">{{ field.suffix }}</span>
-              </div>
-            } @else {
-              <input
-                [id]="'x-' + field.key"
-                class="ui-input"
-                [class.ui-num]="field.kind === 'number'"
-                [type]="field.kind === 'number' ? 'number' : 'text'"
-                [formControlName]="field.key"
-                [attr.list]="field.options ? 'x-list-' + field.key : null"
-              />
-              @if (field.options) {
-                <datalist [id]="'x-list-' + field.key">
-                  @for (o of field.options; track o) {
-                    <option [value]="o"></option>
-                  }
-                </datalist>
+                @if (field.options) {
+                  <datalist [id]="'x-list-' + field.key">
+                    @for (o of field.options; track o) {
+                      <option [value]="o"></option>
+                    }
+                  </datalist>
+                }
               }
-            }
-            @if (errorOf(extraControl(field)); as e) {
-              <span class="ui-field__error">{{ e }}</span>
-            } @else if (field.hint) {
-              <span class="ui-field__hint">{{ field.hint }}</span>
-            }
-          </div>
+              @if (errorOf(extraControl(field)); as e) {
+                <span class="ui-field__error">{{ e }}</span>
+              } @else if (field.hint) {
+                <span class="ui-field__hint">{{ field.hint }}</span>
+              }
+            </div>
+          }
         }
-      }
-    </div>
-  </section>
+      </div>
+    </section>
+  }
 
   <div modal-footer class="ui-row">
     <button
